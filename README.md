@@ -17,7 +17,7 @@ This repository contains all required deliverables for **Phase 1: Prototype**:
 | **Agent Traces** | [`traces/`](traces/) | Complete agentic traces (thoughts, actions, inter-agent messages, observations) in Markdown and JSONL formats. |
 | **Traces Explanation** | [`traces/README.md`](traces/README.md) | Explains each scenario, failure mechanics, and specific policies triggered or enforced. |
 | **Source Code** | [`src/`](src/) | Phase 1 multi-agent application code, SUT toolchain, and fault catalog. |
-| **Test Suite** | [`tests/`](tests/) | 67 offline unit and regression tests covering ISA, compiler passes, policies, and scripted episodes. |
+| **Test Suite** | [`tests/`](tests/) | Offline unit and regression tests covering ISA, compiler passes, policies, and scripted episodes. |
 
 ---
 
@@ -131,7 +131,7 @@ Optional settings:
 ### 3. Run Offline Tests (No LLM Required)
 
 ```bash
-# Run all 67 offline unit tests:
+# Run the offline unit tests:
 python3 -m unittest discover -s tests -t . -v
 
 # Run the fault catalog self-check (validates all 22 faults):

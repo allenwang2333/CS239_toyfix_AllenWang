@@ -122,13 +122,13 @@ class Workspace:
         path.write_text(text)
         return path
 
-    def sut(self, *args: str, timeout: int = SUT_TIMEOUT):
+    def sut(self, cli_args: tuple[str, ...], *, timeout: int = SUT_TIMEOUT):
         """Run the workspace's own cli.py in a subprocess and parse its JSON.
         The workspace code may be broken by a patch, so errors are returned,
         not raised."""
         env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
         try:
-            proc = subprocess.run([sys.executable, "-B", "cli.py", *args], cwd=self.dir,
+            proc = subprocess.run([sys.executable, "-B", "cli.py", *cli_args], cwd=self.dir,
                                   capture_output=True, text=True, timeout=timeout, env=env)
         except subprocess.TimeoutExpired:
             return {"error": f"the toolchain did not finish within {timeout} s"}

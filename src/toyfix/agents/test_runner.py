@@ -7,7 +7,7 @@ from ..tools import format_test_report
 def run_visible_tests(ctx: EpisodeContext) -> tuple[list[dict] | None, str]:
     """Return (per-test results, report text). Results are None if the
     toolchain crashed before it could report."""
-    res = ctx.ws.sut("test")
+    res = ctx.ws.sut(("test",))
     if isinstance(res, dict):
         text = f"The test runner could not run: {res.get('error')}"
         ctx.log.emit("test_report", agent="Test Runner", passed=None, total=None, report=text)

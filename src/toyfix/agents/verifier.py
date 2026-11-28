@@ -78,7 +78,7 @@ def verify(ctx: EpisodeContext) -> VerifierReport:
                             "; ".join(problems) or f"{len(changes)} file(s) changed, all in scope"))
 
     # Visible tests.
-    res = ws.sut("test")
+    res = ws.sut(("test",))
     if isinstance(res, dict):
         rep.checks.append(Check("visible_tests", "P8", False, res.get("error", "")[:500]))
         test_results = []
@@ -99,7 +99,7 @@ def verify(ctx: EpisodeContext) -> VerifierReport:
             continue
         path = Path(rel)
         if path.suffix == ".expected" and (ws.dir / path.with_suffix(".ml")).exists():
-            ref = ws.sut("reference", str(ws.dir / path.with_suffix(".ml")))
+            ref = ws.sut(("reference", str(ws.dir / path.with_suffix(".ml"))))
             want = ref.get("result") if isinstance(ref, dict) else None
             got = (ws.dir / rel).read_text()
             if want is None or [l.rstrip() for l in got.strip().splitlines()] != \

@@ -109,7 +109,7 @@ def _program_file(ctx: EpisodeContext, args: dict) -> tuple[str, list[str]]:
 
 
 def _sut(ctx: EpisodeContext, *cli_args: str):
-    res = ctx.ws.sut(*cli_args)
+    res = ctx.ws.sut(cli_args)
     if isinstance(res, dict) and "error" in res:
         raise ToolError(res["error"])
     return res
@@ -314,7 +314,7 @@ def corpus_counts(ctx: EpisodeContext) -> dict:
     function (policy P7)."""
     out = {}
     for kind in ("valid", "invalid"):
-        res = ctx.ws.sut("corpus", str(CORPUS_DIR / kind))
+        res = ctx.ws.sut(("corpus", str(CORPUS_DIR / kind)))
         if isinstance(res, dict):
             out[kind] = None
         else:
