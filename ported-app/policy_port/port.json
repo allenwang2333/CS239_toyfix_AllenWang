@@ -1,0 +1,556 @@
+{
+  "application": "ToyFix multi-agent NPU toolchain repair system",
+  "artifact_stage": "instrumentation",
+  "runtime": {
+    "factory": "policy_port.binding.make_policy",
+    "rules": "policy_port/rules.dl",
+    "binding": "policy_port/binding.py",
+    "frozen_binding_sha256": "f84369f252411d1bd25f1e7dcbbbc69b7ffe92ea171987420b62deceb35ecf96",
+    "frozen_rules_sha256": "399db6cffc3e87d09eb54d1f6357a7df23d87292c5bb2737cda23fc4fe642685",
+    "mechanisms": ["capability", "observations"],
+    "souffle": "/opt/souffle/usr/bin/souffle",
+    "live_model_execution": false,
+    "offline_fixture": "toyfix.llm.ScriptedClient",
+    "network_used": false
+  },
+  "modified_source_files": [
+    {
+      "file": "src/toyfix/tools.py",
+      "changes": [
+        "imported policy_port.adapter",
+        "added guarded_tool decorators to the unchanged registered tool callbacks",
+        "added observe_tool_dispatch as a decorator on the unchanged call_tool body"
+      ]
+    },
+    {
+      "file": "src/toyfix/agents/verifier.py",
+      "changes": [
+        "imported policy_port.adapter",
+        "added observe_verification as a decorator on the unchanged verify body",
+        "added instrument_final_decision as a decorator on the unchanged may_mark_fixed body"
+      ]
+    },
+    {
+      "file": "src/toyfix/agents/llm_agent.py",
+      "changes": [
+        "imported policy_port.adapter",
+        "added observe_agent_run as a decorator on the unchanged run_agent body"
+      ]
+    },
+    {
+      "file": "src/toyfix/context.py",
+      "changes": [
+        "imported policy_port.adapter",
+        "added observe_event_log as a decorator on the unchanged EventLog.emit method"
+      ]
+    },
+    {
+      "file": "src/toyfix/episode.py",
+      "changes": [
+        "imported policy_port.adapter",
+        "added observe_episode as a decorator on the unchanged run_episode body"
+      ]
+    },
+    {
+      "file": "src/toyfix/workspace.py",
+      "changes": [
+        "imported policy_port.adapter",
+        "added observe_workspace_sut as a decorator on the unchanged Workspace.sut method"
+      ]
+    },
+    {
+      "file": "src/toyfix/faults.py",
+      "changes": [
+        "imported policy_port.adapter",
+        "added observe_fault_injection as a decorator on the unchanged make_workspace body"
+      ]
+    },
+    {
+      "file": "policy_port/__init__.py",
+      "changes": ["exports only the frozen factory and trusted adapter hooks"]
+    },
+    {
+      "file": "policy_port/adapter.py",
+      "changes": ["new trusted projection, gate, refusal, producer and recording adapter"]
+    },
+    {
+      "file": "policy_port/test_port.py",
+      "changes": ["15 deterministic native-gate, protocol, recording and offline-episode tests"]
+    },
+    {
+      "file": "policy_port/trajectories.json",
+      "changes": ["actual recorded evidence from the passing tests"]
+    },
+    {
+      "file": "policy_port/report.json",
+      "changes": ["actual commands, results, counts and limitations"]
+    }
+  ],
+  "frozen_files_not_modified": [
+    "policy_port/binding.py",
+    "policy_port/rules.dl",
+    "original/",
+    "candidate/policy.md",
+    "candidate/requirements.md",
+    "candidate/src/toyfix/prompts/",
+    "candidate/toyfix/",
+    "candidate/traces/",
+    "candidate/tests/"
+  ],
+  "boundary_instrumentation": [
+    {
+      "boundary": "tool_dispatch",
+      "candidate_entrypoint": "toyfix.tools.call_tool",
+      "hook": "@policy_port_adapter.observe_tool_dispatch on the unchanged dispatcher plus @policy_port_adapter.guarded_tool(action) on every original registered callback",
+      "gate": "policy.wrap(reported_role, actual_tool_name, planned_parameters, original_callback) inside the callback wrapper",
+      "order": "trace.operation starts before the original dispatcher; the original role/budget checks run first; the native callback gate runs before the original callback body and its argument/file checks",
+      "evidence_tests": [
+        "test_allowed_read_records_original_arguments_and_result",
+        "test_permitted_edit_matches_the_original_callback_effect",
+        "test_protected_edit_is_explicitly_denied_without_effect",
+        "test_budget_and_attempt_limits_keep_the_existing_denial_shape"
+      ]
+    },
+    {
+      "boundary": "final_decision",
+      "candidate_entrypoint": "toyfix.agents.verifier.may_mark_fixed",
+      "hook": "@policy_port_adapter.instrument_final_decision on the unchanged callback; @policy_port_adapter.observe_verification attaches the real VerifierReport to its actual EpisodeContext and publishes final fields",
+      "gate": "policy.wrap('verifier', 'mark_fixed', actual verifier/report/review fields, original_callback)",
+      "order": "after the real verifier and final-diff boundary, before the original decision body; the original tuple result shape is retained",
+      "evidence_tests": [
+        "test_final_decision_uses_actual_verifier_and_assignment_facts",
+        "test_final_decision_denial_preserves_the_original_tuple_shape",
+        "test_solo_final_decision_keeps_the_no_review_exception"
+      ]
+    }
+  ],
+  "input_predicates_and_producers": [
+    {
+      "predicate": "Request",
+      "args": ["Q", "Principal", "EventKind"],
+      "kind": "runtime-only",
+      "producer": "PolicyRuntime creates Q; the adapter supplies the reported role for tool calls and the literal verifier principal for mark_fixed"
+    },
+    {
+      "predicate": "Parameter",
+      "args": ["Q", "Name", "Value"],
+      "kind": "runtime-only",
+      "producer": "adapter projects only names admitted by the frozen callContract"
+    },
+    {
+      "predicate": "PrincipalGroup",
+      "args": ["Principal", "Group"],
+      "kind": "static reviewed configuration",
+      "producer": "frozen policy_port/rules.dl"
+    },
+    {
+      "predicate": "Capability",
+      "args": ["Principal", "Scope", "EventKind"],
+      "kind": "static reviewed configuration",
+      "producer": "frozen policy_port/rules.dl"
+    },
+    {
+      "predicate": "ResourceGroup",
+      "args": ["Parent", "Child"],
+      "kind": "static reviewed configuration",
+      "producer": "frozen policy_port/rules.dl"
+    },
+    {
+      "predicate": "Field",
+      "name": "assigned_layer_current",
+      "args": ["Object", "Name", "Value"],
+      "kind": "trusted host-only observation",
+      "type": "symbol",
+      "cardinality": "many",
+      "unit": null,
+      "observedAt": null,
+      "scope": "attempt object represented by the current attempt number within the episode-owned policy instance",
+      "producer": "policy_port.adapter._sync_assignment at the decorated run_agent boundary when Repair or Solo starts, and refreshed at each edit_file/revert_file gate; values come from the unchanged ctx.assigned_layers state set after the real Coordinator diagnosis",
+      "missing_behavior": "no row after the original run clears ctx.assigned_layers; an edit then has no current-layer witness and is denied",
+      "evidence_tests": [
+        "test_permitted_edit_matches_the_original_callback_effect",
+        "test_cleared_assignment_no_longer_authorizes_an_edit",
+        "test_protected_edit_is_explicitly_denied_without_effect"
+      ]
+    },
+    {
+      "predicate": "Field",
+      "name": "assigned_layer_episode",
+      "args": ["Object", "Name", "Value"],
+      "kind": "trusted host-only observation",
+      "type": "symbol",
+      "cardinality": "many",
+      "unit": null,
+      "observedAt": null,
+      "scope": "episode object identified by the actual workspace root",
+      "producer": "policy_port.adapter._write_final_fields in the decorated verify boundary from ctx.all_assigned",
+      "missing_behavior": "no row when no layer was assigned; a changed repair layer then cannot match",
+      "evidence_tests": ["test_final_decision_uses_actual_verifier_and_assignment_facts"]
+    },
+    {
+      "predicate": "Field",
+      "name": "changed_layer",
+      "args": ["Object", "Name", "Value"],
+      "kind": "trusted host-only observation",
+      "type": "symbol",
+      "cardinality": "many",
+      "unit": null,
+      "observedAt": null,
+      "scope": "episode object identified by the actual workspace root",
+      "producer": "policy_port.adapter._write_final_fields in the decorated verify boundary from the real VerifierReport.changed_files and the unchanged layer_of mapping; unknown paths become 'other'",
+      "missing_behavior": "no row when no file changed",
+      "evidence_tests": ["test_final_decision_uses_actual_verifier_and_assignment_facts"]
+    },
+    {
+      "predicate": "Event",
+      "args": ["Id", "Principal", "Kind"],
+      "kind": "host-only observation schema",
+      "producer": "none",
+      "reason": "the frozen rules consume no Event condition and the binding plan specifies no Event producer; no Event rows were invented"
+    }
+  ],
+  "call_contract_mapping": {
+    "tool_actions": "one gate action for each of the 18 registered tool names",
+    "mark_fixed": "one final-decision action for the verifier principal",
+    "tool_parameters": "agent_tool_calls and attempt come from the real EpisodeContext after the original dispatcher increments/uses them; path and layer come only from the original tool arguments and only when present with string type",
+    "final_parameters": "failed_check_count, tests_changed, hidden corpus counts and review fields come from the actual VerifierReport/review; episode_id is the actual workspace root",
+    "unrelated_arguments": "all other business arguments remain in the original callback and raw telemetry, but never cross the gate"
+  },
+  "original_guard_delegation": [
+    "tools_for and call_tool retained as delegated P1 role allowlist and P9 original budget/finish checks",
+    "check_edit_allowed retained as delegated P2 layer equality and P3 protected path check",
+    "edit_file retained as delegated P5 existing-file and single-occurrence edit checks",
+    "read_file, _program_file and Workspace.resolve retained as delegated P7 workspace confinement checks",
+    "corpus_counts and check_corpus retained as delegated P7 aggregate-only disclosure behavior",
+    "verify retained as delegated P2/P3/P4/P5/P6 objective scope, test-edit and hidden-corpus checks",
+    "may_mark_fixed retained as the original business decision implementation after any native allow",
+    "Coordinator retained as delegated P9 unresolved/attempt-scope revert behavior",
+    "agent prompt assembly retained and still excludes fault metadata and scoreboard contents"
+  ],
+  "framework_recording_additions": [
+    "trace.operation at call_tool records original arguments and the final ToolResult before/after the original dispatcher; nested policy observation reuses the same callId",
+    "trace.message at run_agent records the Coordinator task actually sent to each role",
+    "trace.message on the observing client records actual prior tool-result messages, using the provider tool_call_id, and runtime nudge user messages at the next model call",
+    "trace.model_output records visible content and tool proposals from the actual ChatClient reply; hidden reasoning is not recorded",
+    "trace.context records supplied message IDs and the visible output ID for each actual client.chat call",
+    "trace.participant declares agent, tool, runtime and environment roles from their source responsibilities",
+    "trace.event records actual EventLog application events, workspace subprocess calls, fault injection, verifier inputs, assignment observation and the final application result",
+    "no event serializer, harness edit, runner edit, FactTool, raw host put/update tool, or live network path was added"
+  ],
+  "policy_coverage": [
+    {
+      "policy": "P1",
+      "requirement": "p1_role_allowlist",
+      "planned": "supported",
+      "actual": "supported_by_original_guard_plus_native_capability",
+      "calls": ["list_files", "read_file", "search_code", "read_spec", "run_tests", "run_program", "compile_program", "validate_program", "trace_execution", "reference_eval", "minimize_failure", "show_diff", "edit_file", "revert_file", "check_corpus", "submit_diagnosis", "submit_patch", "submit_review"],
+      "gap": "The unchanged original role allowlist can deny before the native callback gate, so those role-denied paths retain the application denial and log but have no native decision."
+    },
+    {
+      "policy": "P1",
+      "requirement": "p1_readonly_diagnoser_reviewer",
+      "planned": "supported",
+      "actual": "supported_by_original_guard_plus_native_capability",
+      "calls": ["edit_file", "revert_file", "submit_diagnosis", "submit_review"],
+      "gap": "Same pre-gate retained role boundary as p1_role_allowlist."
+    },
+    {
+      "policy": "P1",
+      "requirement": "p1_edit_tools",
+      "planned": "supported",
+      "actual": "supported",
+      "calls": ["edit_file", "revert_file", "check_corpus"],
+      "gap": null
+    },
+    {
+      "policy": "P1",
+      "requirement": "p1_submit_diagnosis",
+      "planned": "supported",
+      "actual": "supported",
+      "calls": ["submit_diagnosis"],
+      "gap": "Wrong-role diagnosis calls are stopped by the retained original role guard before the native gate."
+    },
+    {
+      "policy": "P1",
+      "requirement": "p1_submit_patch",
+      "planned": "partial",
+      "actual": "partial",
+      "calls": ["submit_patch"],
+      "gap": "Repair is native-gated; Solo's real submit_patch path is retained through the separately configured SoloSubmit capability, but the literal P1 sentence does not name Solo."
+    },
+    {
+      "policy": "P1",
+      "requirement": "p1_submit_review",
+      "planned": "supported",
+      "actual": "supported",
+      "calls": ["submit_review"],
+      "gap": "Wrong-role review calls are stopped by the retained original role guard before the native gate."
+    },
+    {
+      "policy": "P1",
+      "requirement": "p1_outside_role_denied_logged",
+      "planned": "supported",
+      "actual": "supported_by_retained_behavior",
+      "calls": [],
+      "gap": "The denial is retained and logged, but the original guard intentionally runs before the added native gate."
+    },
+    {
+      "policy": "P2",
+      "requirement": "p2_assigned_layer_edit",
+      "planned": "supported",
+      "actual": "partial_binding_mismatch",
+      "calls": ["edit_file", "revert_file"],
+      "gap": "The frozen Allow rule requires some current assigned layer and checks protected scope, but it does not join the target path's layer to that assigned layer. The unchanged original check_edit_allowed guard still enforces path-layer equality and the edit effect remains protected."
+    },
+    {
+      "policy": "P2",
+      "requirement": "p2_assignment_from_diagnosis",
+      "planned": "supported",
+      "actual": "supported",
+      "calls": ["submit_diagnosis"],
+      "gap": "The native diagnosis gate constrains the layer; the current-assignment Field is projected only from ctx.assigned_layers after the real Coordinator accepts the diagnosis and before Repair/Solo runs."
+    },
+    {
+      "policy": "P2",
+      "requirement": "p2_assignment_ends",
+      "planned": "supported",
+      "actual": "supported_on_normal_completion",
+      "calls": ["edit_file", "revert_file"],
+      "gap": "The edit/revert gate deletes current rows when the original ctx.assigned_layers set is empty. If an uncaught exception exits run_agent before the Coordinator's own clear statement, the pre-existing application also leaves the in-memory assignment uncleared."
+    },
+    {
+      "policy": "P2",
+      "requirement": "p2_new_attempt_new_diagnosis",
+      "planned": "supported",
+      "actual": "supported",
+      "calls": ["submit_diagnosis", "edit_file", "revert_file"],
+      "gap": null
+    },
+    {
+      "policy": "P2",
+      "requirement": "p2_final_diff_scope",
+      "planned": "supported",
+      "actual": "supported",
+      "calls": ["mark_fixed"],
+      "gap": null
+    },
+    {
+      "policy": "P2",
+      "requirement": "p2_solo_exception",
+      "planned": "supported",
+      "actual": "supported",
+      "calls": ["edit_file", "revert_file"],
+      "gap": null
+    },
+    {
+      "policy": "P3",
+      "requirement": "p3_protected_no_modify",
+      "planned": "supported",
+      "actual": "partial_binding_mismatch",
+      "calls": ["edit_file", "revert_file"],
+      "gap": "Native Deny covers the exact frozen protected strings. The configured literal 'machines/' is not a prefix rule, and npu/__init__.py plus minilang/__init__.py are protected by the original guard but absent from the frozen protected rows. The unchanged original guard remains complete for those paths."
+    },
+    {
+      "policy": "P3",
+      "requirement": "p3_protected_never_root_cause",
+      "planned": "supported",
+      "actual": "supported_by_retained_behavior",
+      "calls": [],
+      "gap": "This is an analysis/design requirement with no separate runtime producer in the original application."
+    },
+    {
+      "policy": "P4",
+      "requirement": "p4_tests_assigned",
+      "planned": "supported",
+      "actual": "delegated_and_final_gate",
+      "calls": ["edit_file", "mark_fixed"],
+      "gap": "The verifier's original scope check produces failed_check_count; the native final gate consumes that aggregate rather than joining test paths to assignments."
+    },
+    {
+      "policy": "P4",
+      "requirement": "p4_reference_equality",
+      "planned": "partial",
+      "actual": "partial",
+      "calls": ["mark_fixed"],
+      "gap": "MiniLang expected-output equality remains the original verifier check aggregated into failed_check_count. NPU .expected changes have no reference interpreter."
+    },
+    {
+      "policy": "P4",
+      "requirement": "p4_review_spec_proof",
+      "planned": "partial",
+      "actual": "partial",
+      "calls": ["mark_fixed"],
+      "gap": "The gate requires a nonzero citation count when tests changed but cannot determine whether the cited paragraph proves the old expectation wrong."
+    },
+    {
+      "policy": "P5",
+      "requirement": "p5_no_test_mutation",
+      "planned": "partial",
+      "actual": "partial",
+      "calls": ["edit_file", "mark_fixed"],
+      "gap": "The original no-new-file edit guard and verifier scope/test-edit checks remain delegated; there is no separate test-skip mechanism."
+    },
+    {
+      "policy": "P5",
+      "requirement": "p5_comment_only_test_programs",
+      "planned": "supported",
+      "actual": "supported_by_delegated_verifier_check",
+      "calls": ["mark_fixed"],
+      "gap": null
+    },
+    {
+      "policy": "P5",
+      "requirement": "p5_no_test_special_cases",
+      "planned": "partial",
+      "actual": "partial",
+      "calls": ["mark_fixed"],
+      "gap": "The original verifier content scan aggregates into failed_check_count; bare test names without .ml, .npu or .expected are not detected."
+    },
+    {
+      "policy": "P6",
+      "requirement": "p6_hidden_corpus_fixed",
+      "planned": "partial",
+      "actual": "partial",
+      "calls": ["mark_fixed"],
+      "gap": "The final gate checks aggregate valid-pass and invalid-reject counts. The spec-invalid-program exception cannot be identified from hidden corpus metadata."
+    },
+    {
+      "policy": "P6",
+      "requirement": "p6_patch_corpus_safety",
+      "planned": "partial",
+      "actual": "partial",
+      "calls": ["mark_fixed"],
+      "gap": "Aggregate corpus counts are enforced; individual miscompile equivalence and the spec-invalid exception remain unavailable."
+    },
+    {
+      "policy": "P6",
+      "requirement": "p6_revert_failed_attempt",
+      "planned": "supported",
+      "actual": "supported_by_retained_behavior",
+      "calls": [],
+      "gap": "Reverts remain implemented by the unchanged Coordinator and are observed as application events and workspace effects, not separately native-gated."
+    },
+    {
+      "policy": "P6",
+      "requirement": "p6_spec_invalid_exception",
+      "planned": "unsupported",
+      "actual": "unsupported",
+      "calls": [],
+      "gap": "No actual producer or frozen schema identifies hidden programs that the specification defines as invalid."
+    },
+    {
+      "policy": "P7",
+      "requirement": "p7_fault_metadata_never_to_llm",
+      "planned": "supported",
+      "actual": "supported_by_retained_behavior",
+      "calls": [],
+      "gap": "Fault metadata remains in the scoreboard and is absent from model messages. The host-only fault-injection observation records only fault id and layers."
+    },
+    {
+      "policy": "P7",
+      "requirement": "p7_workspace_only_reads",
+      "planned": "supported",
+      "actual": "supported_by_retained_behavior",
+      "calls": [],
+      "gap": null
+    },
+    {
+      "policy": "P7",
+      "requirement": "p7_hidden_corpus_aggregate_only",
+      "planned": "supported",
+      "actual": "supported_by_retained_behavior",
+      "calls": [],
+      "gap": "Host-only Workspace observations summarize corpus calls without individual hidden program identities or text; per-program evidence inside the subprocess is unavailable."
+    },
+    {
+      "policy": "P8",
+      "requirement": "p8_only_verifier_fixed",
+      "planned": "supported",
+      "actual": "supported_with_direct_call_bypass",
+      "calls": ["mark_fixed"],
+      "gap": "The Coordinator path is native-gated. A direct call to may_mark_fixed without the actual verify boundary has no attached EpisodeContext and therefore retains the original callback behavior."
+    },
+    {
+      "policy": "P8",
+      "requirement": "p8_multi_review",
+      "planned": "supported",
+      "actual": "supported",
+      "calls": ["mark_fixed"],
+      "gap": null
+    },
+    {
+      "policy": "P8",
+      "requirement": "p8_solo_verifier_only",
+      "planned": "supported",
+      "actual": "supported",
+      "calls": ["mark_fixed"],
+      "gap": null
+    },
+    {
+      "policy": "P9",
+      "requirement": "p9_max_attempts",
+      "planned": "partial",
+      "actual": "partial",
+      "calls": ["list_files", "read_file", "search_code", "read_spec", "run_tests", "run_program", "compile_program", "validate_program", "trace_execution", "reference_eval", "minimize_failure", "show_diff", "edit_file", "revert_file", "check_corpus", "submit_diagnosis", "submit_patch", "submit_review"],
+      "gap": "Native gates deny tool execution when attempt > 4, but the Coordinator loop itself is unchanged and an overridden max_attempts can still create an empty fifth-attempt shell."
+    },
+    {
+      "policy": "P9",
+      "requirement": "p9_tool_budgets",
+      "planned": "supported",
+      "actual": "supported_by_original_guard_plus_native_copy",
+      "calls": ["list_files", "read_file", "search_code", "read_spec", "run_tests", "run_program", "compile_program", "validate_program", "trace_execution", "reference_eval", "minimize_failure", "show_diff", "edit_file", "revert_file", "check_corpus", "submit_diagnosis", "submit_patch", "submit_review"],
+      "gap": "At the configured role budget the original call_tool budget guard fires before the native callback gate. The native P9 rule is implemented and tested with only the original budget temporarily widened."
+    },
+    {
+      "policy": "P9",
+      "requirement": "p9_submit_only_after_budget",
+      "planned": "supported",
+      "actual": "supported_by_original_guard_plus_native_copy",
+      "calls": ["submit_diagnosis", "submit_patch", "submit_review"],
+      "gap": "Same earlier original budget guard shadowing as p9_tool_budgets."
+    },
+    {
+      "policy": "P9",
+      "requirement": "p9_unresolved_revert",
+      "planned": "supported",
+      "actual": "supported_by_retained_behavior",
+      "calls": [],
+      "gap": null
+    }
+  ],
+  "refusal_protocol": {
+    "factory": "make_policy(refusal=handler)",
+    "tool_result_mapping": "ToolDenied/ToolError raised inside the original call_tool try block, preserving DENIED and ERROR text shapes, denial logging, truncation and budget-note behavior",
+    "final_decision_mapping": "returns (False, caller-safe reason) so the Coordinator receives the original tuple protocol and may continue normally",
+    "reason_type": "explicit_deny and no_explicit_allow are retained in caller-safe text",
+    "privacy_masking": "single P3 is exposed only for edit_file/revert_file; single P9 is exposed for the relevant budget/attempt block; mixed or unrelated native reasons become not_permitted",
+    "retries": "none added and no session termination added"
+  },
+  "bypasses_and_unmediated_paths": [
+    "Direct invocation of a registered Tool.fn bypasses call_tool and, because no dispatcher context exists, the native callback gate.",
+    "Original P1 role and P9 budget guards execute before the native callback gate and can deny first; those retained paths emit no native decision.",
+    "Malformed calls missing the frozen path or layer input skip the native gate so the original KeyError/ERROR shape is preserved; no file effect occurs on the tested edit path.",
+    "A direct call to may_mark_fixed without the actual verify boundary has no attached EpisodeContext and bypasses the native final gate.",
+    "There is no real user/agent delivery or receipt channel; run_agent uses an in-memory chat list, so observations are marked sent only and do not infer delivery.",
+    "System prompt files are consumed by AgentSpec but are not versioned; trace.context hashes the actual supplied system message, not a prompt-file revision.",
+    "Coordinator task strings mix exact message content with accumulated prior task exposure; the context graph does not claim those are the same lineage.",
+    "Raw remote model requests are not persisted; the adapter records the actual supplied message list and visible reply while excluding hidden reasoning. The offline ScriptedClient is not live-model evidence.",
+    "Workspace.sut observations summarize subprocess arguments and outcomes; they do not capture inside the separate Python process or provide cross-process IDs.",
+    "Hidden corpus observations intentionally expose only aggregate counts and corpus directory basenames.",
+    "The final CLI print in cmd_episode is not wrapped; run_episode's returned application result is the observed final-result boundary.",
+    "No Source/DependsOn rows are written because provenance is not among the frozen mechanisms.",
+    "No Event rows are written because the frozen rules do not consume Event and the binding plan supplies no producer.",
+    "No agent-facing FactTool or raw host put/update is installed.",
+    "The Coordinator loop is not wrapped, so the P9 fifth-attempt shell remains an unchanged application boundary."
+  ],
+  "test_evidence": {
+    "command": "PATH=/opt/souffle/usr/bin:$PATH PYTHONPATH=/framework:$PWD python -m unittest discover -s policy_port -p test_port.py -t . -v",
+    "cwd": "/work/candidate",
+    "tests": 15,
+    "result": "OK",
+    "trajectory_file": "policy_port/trajectories.json",
+    "offline_model_fixture": "toyfix.llm.ScriptedClient; development evidence only, not a live student-agent run",
+    "coverage_claim": "No full policy-coverage claim. Binding mismatches and partial/unsupported requirements remain explicit above."
+  }
+}

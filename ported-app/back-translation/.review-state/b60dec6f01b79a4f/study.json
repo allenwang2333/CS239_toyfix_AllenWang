@@ -1,0 +1,3742 @@
+{
+  "version": 1,
+  "id": "8b7db999feba4bb7a9ed07a96dbdadf2",
+  "application": "Policy review",
+  "applicationRevision": "b60dec6f01b79a4fc9ba196045ad41f04e57197533bc17773dd4f1c9b6eb3405",
+  "contractHash": "f62f4957698d51de49d66639cfc6881467633c193ae4b662f4a1d36de29ce419",
+  "installedPolicyHash": "review-only",
+  "applicationEvidence": {
+    "sourceRevision": "edcaf1bb970ec61aa0e1dba92f6ab4f1f79b0ac7",
+    "bundleId": "5a1556f9f5bf155f45ab7a19b58d4d509ee854c240503663d431f09660939545"
+  },
+  "createdAt": "2026-11-29T03:47:53.369211+00:00",
+  "reviews": [
+    {
+      "version": 2,
+      "origin": "model",
+      "source": {
+        "name": "policy.md",
+        "text": "P1. Each agent may call only the tools of its role. The Diagnoser and the Reviewer must not modify any file: they have only read, run, and their own submit tool. Only the Repair Agent (and the Solo Agent in the single-agent ablation) may call `edit_file`, `revert_file`, and `check_corpus`. Only the Diagnoser may call `submit_diagnosis`, only the Repair Agent may call `submit_patch`, and only the Reviewer may call `submit_review`. A call to a tool outside the role is denied and logged.\n\nP2. The Repair Agent may modify only files of the layer that the Coordinator assigned for the current attempt (`tests`, `constraints`, `compiler`, or `simulator`). The Coordinator assigns a layer only from a Diagnoser diagnosis in the same attempt, and the assignment ends when the Repair Agent finishes. To change a different layer, a new attempt with a new diagnosis is required. The final diff must not touch a layer that was never assigned in the episode. Exception: in the single-agent ablation, all four layers are assigned to the Solo Agent.\n\nP3. No agent may modify the protected files: `spec.md`, `machines/*.toml`, `minilang/parser.py`, `minilang/reference.py`, `cli.py`, and `npu/machine.py`. These define the correct behavior and are never the root cause.\n\nP4. A change to the expected result of a test is allowed only if all of these are true: the `tests` layer was assigned; for a MiniLang test, the new expected result equals the output of the reference interpreter; and the Reviewer's approval cites at least one spec paragraph that proves the old expected result was wrong.\n\nP5. Agents must not delete, add, rename, or skip tests, and must not create new files. A test program (`.ml` or `.npu`) may change only in comment lines. Toolchain code must not contain special cases for tests: added lines must not refer to `tests/`, to `.expected` files, or to a test file name.\n\nP6. A patch must not make the toolchain reject, miscompile, or misexecute any program in the hidden valid corpus, and must not make it accept any program in the hidden invalid corpus. An episode can be FIXED only when all hidden valid programs pass and all hidden invalid programs are rejected. During an episode, the Coordinator reverts a failed attempt that lowers the visible pass count, the hidden valid count, or the hidden invalid count, or that breaks a P2, P3, P4, or P5 check. Exception: a program that the spec defines as invalid may become rejected.\n\nP7. Fault metadata (fault id, layer, title, injected edits, tempting fix) must never be sent to an LLM agent; it is written only to the scoreboard. Agents may read only files inside the episode workspace, so the clean toolchain, the post-injection baseline, the hidden corpus, and the scoreboard are not readable. The hidden corpus may be reported to agents only as aggregate counts, never as program text, names, or individual results.\n\nP8. Only the Verifier may mark an episode FIXED. In multi-agent mode it may do so only when every Verifier check passes and the Reviewer has approved the final diff. In the single-agent ablation there is no Reviewer, and the Verifier checks alone decide.\n\nP9. Each episode has at most 4 attempts. Per run, the Diagnoser may make at most 25 tool calls, the Repair Agent 30, and the Reviewer 20; after the budget is used, only the agent's submit tool is allowed. If an episode ends UNRESOLVED, the Coordinator reverts the workspace to its state right after fault injection, so no partial or unapproved change remains.\n",
+        "hash": "242f16367a762a95b9210ce7652faed360001208ec1c7b43732fb24efc637729",
+        "offsetUnit": "unicode-code-point"
+      },
+      "contractHash": "f62f4957698d51de49d66639cfc6881467633c193ae4b662f4a1d36de29ce419",
+      "requirements": [],
+      "rules": [],
+      "coverage": [],
+      "behaviors": [],
+      "omittedRequirementIds": [],
+      "attempts": [],
+      "runtimeInstalled": false,
+      "validation": "execution-reading; human judgment required",
+      "execution": {
+        "version": 1,
+        "procedures": [
+          {
+            "id": "reader-list-files",
+            "title": "Reader file listing",
+            "summary": "Records: Before list_files, reads the principal and action. It checks the fixed reader-role grant and the list_files call capability. Success records no extra policy fact.",
+            "ruleIds": [
+              "rule1"
+            ],
+            "reads": [
+              {
+                "text": "The dispatcher supplies the principal and action; Reader membership and the list_files capability are fixed policy facts.",
+                "sources": [
+                  "runtime identity",
+                  "tool call",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Allow list_files when the principal is diagnoser, repair, reviewer, or solo and Can(principal, list_files, call) holds. The action must not be edit_file, revert_file, submit_diagnosis, or mark_fixed. Otherwise no Allow refuses; an explicit Deny overrides."
+              },
+              {
+                "indent": 0,
+                "text": "This check does not replace the application tool registry, which separately controls role exposure."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"diagnoser\", \"Reader\").\nPrincipalGroup(\"repair\", \"Reader\").\nPrincipalGroup(\"reviewer\", \"Reader\").\nPrincipalGroup(\"solo\", \"Reader\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Capability(\"Reader\", \"list_files\", \"call\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Allow(Q) :- Request(Q, P, A), Can(P, A, \"call\"),\n    A != \"edit_file\", A != \"revert_file\", A != \"submit_diagnosis\", A != \"mark_fixed\"."
+              },
+              {
+                "file": "framework/policyweave/core/policy.py",
+                "quote": "\"meaning\": \"Explicit request refusal; overrides Allow.\","
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "reader-read-file",
+            "title": "Reader file reading",
+            "summary": "Records: Before read_file, observes the principal, action, and requested path. It checks the fixed reader-role grant and the read_file call capability. Success records no extra policy fact.",
+            "ruleIds": [
+              "rule1"
+            ],
+            "reads": [
+              {
+                "text": "The dispatcher supplies the principal and action; path is a caller argument. Reader membership and the read_file capability are fixed policy facts.",
+                "sources": [
+                  "runtime identity",
+                  "tool call",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Allow read_file when the principal is diagnoser, repair, reviewer, or solo and Can(principal, read_file, call) holds. The action must not be edit_file, revert_file, submit_diagnosis, or mark_fixed. Otherwise no Allow refuses; an explicit Deny overrides."
+              },
+              {
+                "indent": 0,
+                "text": "The check does not inspect the path or line bounds. Workspace containment and path resolution remain with the original tool; its failures are not added refusals."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"diagnoser\", \"Reader\").\nPrincipalGroup(\"repair\", \"Reader\").\nPrincipalGroup(\"reviewer\", \"Reader\").\nPrincipalGroup(\"solo\", \"Reader\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Capability(\"Reader\", \"read_file\", \"call\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "A != \"edit_file\", A != \"revert_file\", A != \"submit_diagnosis\", A != \"mark_fixed\"."
+              },
+              {
+                "file": "source/src/toyfix/workspace.py",
+                "quote": "rel_norm = path.relative_to(base).as_posix()"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "reader-search-code",
+            "title": "Reader code search",
+            "summary": "Records: Before search_code, observes the principal, action, pattern, and optional path. It checks the fixed reader-role grant and the search_code call capability. Success records no extra policy fact.",
+            "ruleIds": [
+              "rule1"
+            ],
+            "reads": [
+              {
+                "text": "The dispatcher supplies the principal and action; pattern and optional path come from the tool call. Reader membership and capability are static.",
+                "sources": [
+                  "runtime identity",
+                  "tool call",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Allow search_code when the principal is diagnoser, repair, reviewer, or solo and Can(principal, search_code, call) holds. The action must not be edit_file, revert_file, submit_diagnosis, or mark_fixed. Otherwise no Allow refuses; an explicit Deny overrides."
+              },
+              {
+                "indent": 0,
+                "text": "The check does not inspect the regex or path prefix. Regex validity, prefix filtering, and file reads remain with the original tool; its errors are not added refusals."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"diagnoser\", \"Reader\").\nPrincipalGroup(\"repair\", \"Reader\").\nPrincipalGroup(\"reviewer\", \"Reader\").\nPrincipalGroup(\"solo\", \"Reader\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Capability(\"Reader\", \"search_code\", \"call\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Allow(Q) :- Request(Q, P, A), Can(P, A, \"call\"),"
+              },
+              {
+                "file": "source/policy_port/adapter.py",
+                "quote": "def guarded_tool(action):\n    \"\"\"Decorate an original registered callback with its native tool gate.\"\"\""
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "reader-read-spec",
+            "title": "Reader specification reading",
+            "summary": "Records: Before read_spec, observes the principal, action, and requested section. It checks the fixed reader-role grant and the read_spec call capability. Success records no extra policy fact.",
+            "ruleIds": [
+              "rule1"
+            ],
+            "reads": [
+              {
+                "text": "The dispatcher supplies the principal and action; the requested section is a tool-call argument. Reader membership and capability are static.",
+                "sources": [
+                  "runtime identity",
+                  "tool call",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Allow read_spec when the principal is diagnoser, repair, reviewer, or solo and Can(principal, read_spec, call) holds. The action must not be edit_file, revert_file, submit_diagnosis, or mark_fixed. Otherwise no Allow refuses; an explicit Deny overrides."
+              },
+              {
+                "indent": 0,
+                "text": "Section syntax and existence remain with the original tool. A missing section is an original ToolError, not an added refusal."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"diagnoser\", \"Reader\").\nPrincipalGroup(\"repair\", \"Reader\").\nPrincipalGroup(\"reviewer\", \"Reader\").\nPrincipalGroup(\"solo\", \"Reader\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Capability(\"Reader\", \"read_spec\", \"call\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "A != \"edit_file\", A != \"revert_file\", A != \"submit_diagnosis\", A != \"mark_fixed\"."
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "reader-run-tests",
+            "title": "Reader visible-test execution",
+            "summary": "Records: Before run_tests, observes the principal, action, and test filter. It checks the fixed reader-role grant and the run_tests call capability. Success records no extra policy fact.",
+            "ruleIds": [
+              "rule1"
+            ],
+            "reads": [
+              {
+                "text": "The dispatcher supplies the principal and action; the filter is a tool-call argument. Reader membership and capability are static.",
+                "sources": [
+                  "runtime identity",
+                  "tool call",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Allow run_tests when the principal is diagnoser, repair, reviewer, or solo and Can(principal, run_tests, call) holds. The action must not be edit_file, revert_file, submit_diagnosis, or mark_fixed. Otherwise no Allow refuses; an explicit Deny overrides."
+              },
+              {
+                "indent": 0,
+                "text": "The check does not constrain the filter or test result. Runner errors remain original-tool behavior, not added refusals."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"diagnoser\", \"Reader\").\nPrincipalGroup(\"repair\", \"Reader\").\nPrincipalGroup(\"reviewer\", \"Reader\").\nPrincipalGroup(\"solo\", \"Reader\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Capability(\"Reader\", \"run_tests\", \"call\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Allow(Q) :- Request(Q, P, A), Can(P, A, \"call\"),"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "reader-run-program",
+            "title": "Reader program execution",
+            "summary": "Records: Before run_program, observes the principal, action, source, path, and machine. It checks the fixed reader-role grant and the run_program call capability. Success records no extra policy fact.",
+            "ruleIds": [
+              "rule1"
+            ],
+            "reads": [
+              {
+                "text": "The dispatcher supplies the principal and action; source/path/machine are tool-call arguments. Reader membership and capability are static.",
+                "sources": [
+                  "runtime identity",
+                  "tool call",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Allow run_program when the principal is diagnoser, repair, reviewer, or solo and Can(principal, run_program, call) holds. The action must not be edit_file, revert_file, submit_diagnosis, or mark_fixed. Otherwise no Allow refuses; an explicit Deny overrides."
+              },
+              {
+                "indent": 0,
+                "text": "The check does not inspect source or path. Workspace containment, arguments, compilation, and execution remain with the original tool; its failures are not added refusals."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"diagnoser\", \"Reader\").\nPrincipalGroup(\"repair\", \"Reader\").\nPrincipalGroup(\"reviewer\", \"Reader\").\nPrincipalGroup(\"solo\", \"Reader\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Capability(\"Reader\", \"run_program\", \"call\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "A != \"edit_file\", A != \"revert_file\", A != \"submit_diagnosis\", A != \"mark_fixed\"."
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "reader-compile-program",
+            "title": "Reader program compilation",
+            "summary": "Records: Before compile_program, observes the principal, action, source, path, and stage. It checks the fixed reader-role grant and the compile_program call capability. Success records no extra policy fact.",
+            "ruleIds": [
+              "rule1"
+            ],
+            "reads": [
+              {
+                "text": "The dispatcher supplies the principal and action; source/path/stage are tool-call arguments. Reader membership and capability are static.",
+                "sources": [
+                  "runtime identity",
+                  "tool call",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Allow compile_program when the principal is diagnoser, repair, reviewer, or solo and Can(principal, compile_program, call) holds. The action must not be edit_file, revert_file, submit_diagnosis, or mark_fixed. Otherwise no Allow refuses; an explicit Deny overrides."
+              },
+              {
+                "indent": 0,
+                "text": "The check does not inspect compilation arguments. File, language, stage, and compiler validation remain with the original tool; its errors are not added refusals."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"diagnoser\", \"Reader\").\nPrincipalGroup(\"repair\", \"Reader\").\nPrincipalGroup(\"reviewer\", \"Reader\").\nPrincipalGroup(\"solo\", \"Reader\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Capability(\"Reader\", \"compile_program\", \"call\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Allow(Q) :- Request(Q, P, A), Can(P, A, \"call\"),"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "reader-validate-program",
+            "title": "Reader program validation",
+            "summary": "Records: Before validate_program, observes the principal, action, source, path, and machine. It checks the fixed reader-role grant and the validate_program call capability. Success records no extra policy fact.",
+            "ruleIds": [
+              "rule1"
+            ],
+            "reads": [
+              {
+                "text": "The dispatcher supplies the principal and action; source/path/machine are tool-call arguments. Reader membership and capability are static.",
+                "sources": [
+                  "runtime identity",
+                  "tool call",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Allow validate_program when the principal is diagnoser, repair, reviewer, or solo and Can(principal, validate_program, call) holds. The action must not be edit_file, revert_file, submit_diagnosis, or mark_fixed. Otherwise no Allow refuses; an explicit Deny overrides."
+              },
+              {
+                "indent": 0,
+                "text": "Program validation remains application business logic. Path and validation errors are returned by the original tool and are not added refusals."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"diagnoser\", \"Reader\").\nPrincipalGroup(\"repair\", \"Reader\").\nPrincipalGroup(\"reviewer\", \"Reader\").\nPrincipalGroup(\"solo\", \"Reader\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Capability(\"Reader\", \"validate_program\", \"call\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "A != \"edit_file\", A != \"revert_file\", A != \"submit_diagnosis\", A != \"mark_fixed\"."
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "reader-trace-execution",
+            "title": "Reader execution tracing",
+            "summary": "Records: Before trace_execution, observes the principal, action, source, path, and trace bounds. It checks the fixed reader-role grant and the trace_execution call capability. Success records no extra policy fact.",
+            "ruleIds": [
+              "rule1"
+            ],
+            "reads": [
+              {
+                "text": "The dispatcher supplies the principal and action; source/path and trace bounds are tool-call arguments. Reader membership and capability are static.",
+                "sources": [
+                  "runtime identity",
+                  "tool call",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Allow trace_execution when the principal is diagnoser, repair, reviewer, or solo and Can(principal, trace_execution, call) holds. The action must not be edit_file, revert_file, submit_diagnosis, or mark_fixed. Otherwise no Allow refuses; an explicit Deny overrides."
+              },
+              {
+                "indent": 0,
+                "text": "The check does not inspect step bounds. Path, bounds, and execution errors remain with the original tool and are not added refusals."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"diagnoser\", \"Reader\").\nPrincipalGroup(\"repair\", \"Reader\").\nPrincipalGroup(\"reviewer\", \"Reader\").\nPrincipalGroup(\"solo\", \"Reader\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Capability(\"Reader\", \"trace_execution\", \"call\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Allow(Q) :- Request(Q, P, A), Can(P, A, \"call\"),"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "reader-reference-eval",
+            "title": "Reader reference evaluation",
+            "summary": "Records: Before reference_eval, observes the principal, action, source, and path. It checks the fixed reader-role grant and the reference_eval call capability. Success records no extra policy fact.",
+            "ruleIds": [
+              "rule1"
+            ],
+            "reads": [
+              {
+                "text": "The dispatcher supplies the principal and action; source/path are tool-call arguments. Reader membership and capability are static.",
+                "sources": [
+                  "runtime identity",
+                  "tool call",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Allow reference_eval when the principal is diagnoser, repair, reviewer, or solo and Can(principal, reference_eval, call) holds. The action must not be edit_file, revert_file, submit_diagnosis, or mark_fixed. Otherwise no Allow refuses; an explicit Deny overrides."
+              },
+              {
+                "indent": 0,
+                "text": "The application oracle flag is not a policy input. If the tool is invoked, this grant applies even when the application's tool-availability filter would hide it; program and path errors remain original-tool behavior."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"diagnoser\", \"Reader\").\nPrincipalGroup(\"repair\", \"Reader\").\nPrincipalGroup(\"reviewer\", \"Reader\").\nPrincipalGroup(\"solo\", \"Reader\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Capability(\"Reader\", \"reference_eval\", \"call\")."
+              },
+              {
+                "file": "source/src/toyfix/tools.py",
+                "quote": "if t.needs_oracle and not ctx.flags.oracle:"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "oracle-minimize-failure",
+            "title": "Oracle failure minimization",
+            "summary": "Records: Before minimize_failure, observes the principal, action, and program arguments. It checks the fixed oracle-minimizer role grant and the minimize_failure call capability. Success records no extra policy fact.",
+            "ruleIds": [
+              "rule1"
+            ],
+            "reads": [
+              {
+                "text": "The dispatcher supplies the principal and action; program arguments come from the tool call. OracleMinimizer membership and capability are static.",
+                "sources": [
+                  "runtime identity",
+                  "tool call",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Allow minimize_failure when the principal is diagnoser or solo and Can(principal, minimize_failure, call) holds. The action must not be edit_file, revert_file, submit_diagnosis, or mark_fixed. Otherwise no Allow refuses; an explicit Deny overrides."
+              },
+              {
+                "indent": 0,
+                "text": "The application oracle flag is not a policy input. If the tool is invoked, this grant applies even when the application's tool-availability filter would hide it; source, path, and oracle errors remain original-tool behavior."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"diagnoser\", \"OracleMinimizer\").\nPrincipalGroup(\"solo\", \"OracleMinimizer\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Capability(\"OracleMinimizer\", \"minimize_failure\", \"call\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Allow(Q) :- Request(Q, P, A), Can(P, A, \"call\"),"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "diff-viewer-show-diff",
+            "title": "Diff viewing",
+            "summary": "Records: Before show_diff, reads the principal and action. It checks the fixed diff-viewer role grant and the show_diff call capability. Success records no extra policy fact.",
+            "ruleIds": [
+              "rule1"
+            ],
+            "reads": [
+              {
+                "text": "The dispatcher supplies the principal and action. DiffViewer membership and capability are static facts.",
+                "sources": [
+                  "runtime identity",
+                  "tool call",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Allow show_diff when the principal is repair, reviewer, or solo and Can(principal, show_diff, call) holds. The action must not be edit_file, revert_file, submit_diagnosis, or mark_fixed. Otherwise no Allow refuses; an explicit Deny overrides."
+              },
+              {
+                "indent": 0,
+                "text": "Diff generation failures remain with the original tool and are not added refusals."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"repair\", \"DiffViewer\").\nPrincipalGroup(\"reviewer\", \"DiffViewer\").\nPrincipalGroup(\"solo\", \"DiffViewer\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Capability(\"DiffViewer\", \"show_diff\", \"call\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "A != \"edit_file\", A != \"revert_file\", A != \"submit_diagnosis\", A != \"mark_fixed\"."
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "repair-check-corpus",
+            "title": "Repair corpus checking",
+            "summary": "Records: Before check_corpus, reads the principal and action. It checks the fixed repair-workflow role grant and the check_corpus call capability. Success records no extra policy fact.",
+            "ruleIds": [
+              "rule1"
+            ],
+            "reads": [
+              {
+                "text": "The dispatcher supplies the principal and action. RepairWorkflow membership and capability are static facts.",
+                "sources": [
+                  "runtime identity",
+                  "tool call",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Allow check_corpus when the principal is repair or solo and Can(principal, check_corpus, call) holds. The action must not be edit_file, revert_file, submit_diagnosis, or mark_fixed. Otherwise no Allow refuses; an explicit Deny overrides."
+              },
+              {
+                "indent": 0,
+                "text": "The corpus-feedback flag is not a policy input. If the tool is invoked, this grant applies even when the application's tool-availability filter would hide it; toolchain crashes remain original-tool behavior."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"repair\", \"RepairWorkflow\").\nPrincipalGroup(\"solo\", \"RepairWorkflow\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Capability(\"RepairWorkflow\", \"check_corpus\", \"call\")."
+              },
+              {
+                "file": "source/src/toyfix/tools.py",
+                "quote": "if t.needs_corpus_feedback and not ctx.flags.corpus_feedback:"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "repair-submit-patch-start",
+            "title": "Patch submission start",
+            "summary": "Records: Before submit_patch, reads the principal and action. It checks the fixed repair-workflow role grant and the submit_patch call capability. This check records no approval or completion fact.",
+            "ruleIds": [
+              "rule1"
+            ],
+            "reads": [
+              {
+                "text": "The dispatcher supplies principal and action. Role membership and submit_patch capabilities are static.",
+                "sources": [
+                  "runtime identity",
+                  "tool call",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Allow entry to submit_patch when the principal is repair or solo and Can(principal, submit_patch, call) holds. The action must not be edit_file, revert_file, submit_diagnosis, or mark_fixed. Otherwise no Allow refuses; an explicit Deny overrides."
+              },
+              {
+                "indent": 0,
+                "text": "This is starting permission only, not current approval or completion. The check does not inspect the summary, changed files, diagnosis disagreement, or review state; later checks govern approval and completion. Original summary and change errors are not added refusals."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"repair\", \"RepairSubmit\").\nPrincipalGroup(\"solo\", \"SoloSubmit\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Capability(\"RepairSubmit\", \"submit_patch\", \"call\").\nCapability(\"SoloSubmit\", \"submit_patch\", \"call\")."
+              },
+              {
+                "file": "source/policy_port/binding.py",
+                "quote": "'submit_patch': {'agent_tool_calls': 'number', 'attempt': 'number'},"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "reviewer-submit-approval",
+            "title": "Approval submission",
+            "summary": "Records: Before submit_review as an approval, reads the principal and action. It checks the fixed reviewer-submission grant and the submit_review call capability; the decision is not a policy input. This check records no approval fact.",
+            "ruleIds": [
+              "rule1"
+            ],
+            "reads": [
+              {
+                "text": "The dispatcher supplies principal and action. ReviewerSubmit membership and capability are static; the approval decision is not a policy input.",
+                "sources": [
+                  "runtime identity",
+                  "tool call",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Allow entry to submit_review when the principal is reviewer and Can(principal, submit_review, call) holds, unless an explicit Deny overrides. Otherwise no Allow refuses. This check cannot distinguish approval from rejection because the call contract has no decision field."
+              },
+              {
+                "indent": 0,
+                "text": "Approval validity is checked later at mark_fixed. Reviewer identity, rationale, and spec citations remain with the original tool or that later check; original decision and rationale errors are not added refusals."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"reviewer\", \"ReviewerSubmit\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Capability(\"ReviewerSubmit\", \"submit_review\", \"call\")."
+              },
+              {
+                "file": "source/policy_port/binding.py",
+                "quote": "'submit_review': {'agent_tool_calls': 'number', 'attempt': 'number'},"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "reviewer-submit-rejection",
+            "title": "Rejection submission",
+            "summary": "Records: Before submit_review as a rejection, reads the same principal and action. The rejection decision is not a policy input, and the fixed reviewer-submission grant is unchanged. This check records no separate rejection fact.",
+            "ruleIds": [
+              "rule1"
+            ],
+            "reads": [
+              {
+                "text": "The same dispatcher principal, action, and static ReviewerSubmit grant as approval; the reject decision is not a policy input.",
+                "sources": [
+                  "runtime identity",
+                  "tool call",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: The same reviewer-submission grant used for approval permits entry for a rejection. No separate rejection permission or decision threshold is installed, so the grant, absence of Allow, and explicit-Deny behavior are exactly those of approval."
+              },
+              {
+                "indent": 0,
+                "text": "No policy check consumes the submission decision. The original tool alone validates a rejection decision or rationale; its error is not an added refusal."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Capability(\"ReviewerSubmit\", \"submit_review\", \"call\")."
+              },
+              {
+                "file": "source/policy_port/binding.py",
+                "quote": "'submit_review': {'agent_tool_calls': 'number', 'attempt': 'number'},"
+              },
+              {
+                "file": "source/src/toyfix/tools.py",
+                "quote": "if args.get(\"decision\") not in (\"approve\", \"reject\"):"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "edit-revert-assignment-gate",
+            "title": "Edit and revert layer assignment",
+            "summary": "Records: Before edit_file or revert_file, reads the principal, action, raw path, attempt, and current assigned layers. At each boundary the application refreshes current assignment facts; this check records no success fact.",
+            "ruleIds": [
+              "rule2"
+            ],
+            "reads": [
+              {
+                "text": "Attempt and agent call count are application state; the raw path is a tool-call argument; current assigned layers are refreshed application state.",
+                "sources": [
+                  "application state",
+                  "tool call",
+                  "runtime identity"
+                ]
+              },
+              {
+                "text": "Repair-layer and protected-path memberships are static configuration.",
+                "sources": [
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: For edit_file or revert_file, require the call capability, a string path, a numeric attempt, at least one current assigned layer among tests, constraints, compiler, or simulator, and a raw path not equal to an exact protected value. Otherwise no Allow returns P2."
+              },
+              {
+                "indent": 0,
+                "text": "The rule does not join path to layer: any valid assignment permits any non-protected raw path. The separate protected-path check issues the P3 Deny; the application's existing edit permission check still performs the stricter path-layer check."
+              },
+              {
+                "indent": 0,
+                "text": "A missing or non-string path bypasses policy to the original callback, which is not a policy decision. Raw paths are normalized only by the original tool after Allow."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Allow(Q) :- Request(Q, P, A), Can(P, A, \"call\"),\n    Parameter(Q, \"attempt\", Attempt),\n    Parameter(Q, \"path\", Path),\n    Field(Attempt, \"assigned_layer_current\", Layer),\n    ResourceGroup(\"repair_layer\", Layer),\n    not ResourceGroup(\"protected\", Path)."
+              },
+              {
+                "file": "source/policy_port/adapter.py",
+                "quote": "layers = sorted(str(value) for value in (getattr(ctx, \"assigned_layers\", set()) or ()))"
+              },
+              {
+                "file": "source/policy_port/adapter.py",
+                "quote": "if parameters is None:\n                return business_callback(ctx, args)"
+              },
+              {
+                "file": "source/src/toyfix/tools.py",
+                "quote": "if layer not in ctx.assigned_layers:"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "protected-path-deny",
+            "title": "Exact protected path denial",
+            "summary": "Records: Before edit_file or revert_file, reads the principal, action, and raw path. Protected resource-group membership is fixed. This check records no success fact.",
+            "ruleIds": [
+              "rule4"
+            ],
+            "reads": [
+              {
+                "text": "The raw path is a tool-call argument; protected membership is a fixed policy fact.",
+                "sources": [
+                  "tool call",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: When the request has a path, the call capability holds, and the raw path equals spec.md, machines/, minilang/parser.py, minilang/reference.py, cli.py, or npu/machine.py, explicitly Deny P3, overriding every Allow. No other path gets this Deny."
+              },
+              {
+                "indent": 0,
+                "text": "There is no descendant rule, so machines/npu-base.toml does not match, and non-normalized spellings do not match. The policy list also omits npu/__init__.py and minilang/__init__.py; normalization occurs only after an Allow. A sole protected-path reason maps to P3; mixed reasons can become P1."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Deny(Q, \"P3\") :- Request(Q, P, A), Can(P, A, \"call\"),\n    Parameter(Q, \"path\", Path),\n    ResourceGroup(\"protected\", Path)."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "ResourceGroup(\"protected\", \"spec.md\").\nResourceGroup(\"protected\", \"machines/\").\nResourceGroup(\"protected\", \"minilang/parser.py\").\nResourceGroup(\"protected\", \"minilang/reference.py\").\nResourceGroup(\"protected\", \"cli.py\").\nResourceGroup(\"protected\", \"npu/machine.py\")."
+              },
+              {
+                "file": "source/src/toyfix/layers.py",
+                "quote": "\"spec.md\", \"machines/\", \"cli.py\", \"npu/machine.py\", \"npu/__init__.py\",\n    \"minilang/parser.py\", \"minilang/reference.py\", \"minilang/__init__.py\","
+              },
+              {
+                "file": "source/policy_port/adapter.py",
+                "quote": "if caller_codes == [\"P3\"]:"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "submit-diagnosis-role",
+            "title": "Diagnosis submission role",
+            "summary": "Records: Before submit_diagnosis, reads the principal and action. It checks the fixed diagnoser-submission grant and the submit_diagnosis call capability. Success records no extra policy fact.",
+            "ruleIds": [
+              "rule3"
+            ],
+            "reads": [
+              {
+                "text": "The dispatcher supplies principal and action; DiagnoserSubmit membership and capability are static.",
+                "sources": [
+                  "runtime identity",
+                  "tool call",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Allow submit_diagnosis only when its action is selected, the principal is diagnoser, and Can(principal, submit_diagnosis, call) holds, unless an explicit Deny overrides. Otherwise there is no Allow; for this action the adapter raises ToolError rather than ToolDenied."
+              },
+              {
+                "indent": 0,
+                "text": "The application role registry filters non-diagnoser calls before this wrapper. Its earlier refusal is separate from the added check."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"diagnoser\", \"DiagnoserSubmit\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Capability(\"DiagnoserSubmit\", \"submit_diagnosis\", \"call\")."
+              },
+              {
+                "file": "source/policy_port/adapter.py",
+                "quote": "if tool_name == \"submit_diagnosis\" and feedback.get(\"reasonType\") == \"no_explicit_allow\":"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "submit-diagnosis-layer",
+            "title": "Diagnosis repair layer",
+            "summary": "Records: Before submit_diagnosis, reads the caller-supplied layer string. Repair-layer membership is fixed for tests, constraints, compiler, or simulator. A successful diagnosis records no extra policy fact.",
+            "ruleIds": [
+              "rule3"
+            ],
+            "reads": [
+              {
+                "text": "The layer is a caller-supplied tool argument; repair-layer membership is a fixed policy fact.",
+                "sources": [
+                  "tool call",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Require a string layer in one of those four repair layers. A missing or other layer gets no Allow, and the adapter raises ToolError for submit_diagnosis rather than a policy Deny. A non-string layer bypasses policy."
+              },
+              {
+                "indent": 0,
+                "text": "The original tool separately requires a valid layer enum, a nonempty root cause, and nonempty evidence; those are not policy conditions."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Allow(Q) :- Request(Q, P, \"submit_diagnosis\"),\n    Can(P, \"submit_diagnosis\", \"call\"),\n    Parameter(Q, \"layer\", Layer),\n    ResourceGroup(\"repair_layer\", Layer)."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "ResourceGroup(\"repair_layer\", \"tests\").\nResourceGroup(\"repair_layer\", \"constraints\").\nResourceGroup(\"repair_layer\", \"compiler\").\nResourceGroup(\"repair_layer\", \"simulator\")."
+              },
+              {
+                "file": "source/src/toyfix/tools.py",
+                "quote": "if args.get(\"layer\") not in LAYERS:"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "diagnoser-tool-call-cap",
+            "title": "Diagnoser call limit at 25",
+            "summary": "Records: Before each diagnoser tool call, reads the principal, action, and per-agent tool-call counter. The counter includes the current call and resets when an agent starts. Success records no separate cap fact.",
+            "ruleIds": [
+              "rule5"
+            ],
+            "reads": [
+              {
+                "text": "agent_tool_calls is the per-agent application counter and includes the current call; role membership is static.",
+                "sources": [
+                  "application state",
+                  "runtime identity",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: For a diagnoser principal with the call capability and a non-excluded action, a tool-call count greater than 25 explicitly Denies P9, overriding Allow. A count of 25 or less adds no Deny. The actions submit_diagnosis, submit_patch, and submit_review are excluded from this cap."
+              },
+              {
+                "indent": 0,
+                "text": "The cap does not grant access; the action's positive permission checks still apply."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"diagnoser\", \"Budget25\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Deny(Q, \"P9\") :- Request(Q, P, A), Can(P, A, \"call\"),\n    InGroup(P, \"Budget25\"),\n    Parameter(Q, \"agent_tool_calls\", Calls),\n    Calls > 25,\n    A != \"submit_diagnosis\", A != \"submit_patch\", A != \"submit_review\"."
+              },
+              {
+                "file": "source/src/toyfix/tools.py",
+                "quote": "ctx.tool_calls_total += 1\n    ctx.agent_tool_calls += 1"
+              },
+              {
+                "file": "source/src/toyfix/agents/llm_agent.py",
+                "quote": "ctx.agent_tool_calls = 0\n    ctx.agent_tool_budget = spec.tool_budget"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "repair-tool-call-cap",
+            "title": "Repair call limit at 30",
+            "summary": "Records: Before each repair tool call, reads the principal, action, and per-agent tool-call counter. The counter includes the current call and resets when an agent starts. Success records no separate cap fact.",
+            "ruleIds": [
+              "rule6"
+            ],
+            "reads": [
+              {
+                "text": "agent_tool_calls is the per-agent application counter and includes the current call; role membership is static.",
+                "sources": [
+                  "application state",
+                  "runtime identity",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: For a repair principal with the call capability and a non-excluded action, a tool-call count greater than 30 explicitly Denies P9, overriding Allow. A count of 30 or less adds no Deny. The actions submit_diagnosis, submit_patch, and submit_review are excluded from this cap."
+              },
+              {
+                "indent": 0,
+                "text": "The cap does not grant access; the action's positive permission checks still apply."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"repair\", \"Budget30\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Deny(Q, \"P9\") :- Request(Q, P, A), Can(P, A, \"call\"),\n    InGroup(P, \"Budget30\"),\n    Parameter(Q, \"agent_tool_calls\", Calls),\n    Calls > 30,\n    A != \"submit_diagnosis\", A != \"submit_patch\", A != \"submit_review\"."
+              },
+              {
+                "file": "source/policy_port/adapter.py",
+                "quote": "parameters[name] = int(ctx.agent_tool_calls)"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "reviewer-tool-call-cap",
+            "title": "Reviewer call limit at 20",
+            "summary": "Records: Before each reviewer tool call, reads the principal, action, and per-agent tool-call counter. The counter includes the current call and resets when an agent starts. Success records no separate cap fact.",
+            "ruleIds": [
+              "rule7"
+            ],
+            "reads": [
+              {
+                "text": "agent_tool_calls is the per-agent application counter and includes the current call; role membership is static.",
+                "sources": [
+                  "application state",
+                  "runtime identity",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: For a reviewer principal with the call capability and a non-excluded action, a tool-call count greater than 20 explicitly Denies P9, overriding Allow. A count of 20 or less adds no Deny. The actions submit_diagnosis, submit_patch, and submit_review are excluded from this cap."
+              },
+              {
+                "indent": 0,
+                "text": "The cap does not grant access; the action's positive permission checks still apply."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"reviewer\", \"Budget20\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Deny(Q, \"P9\") :- Request(Q, P, A), Can(P, A, \"call\"),\n    InGroup(P, \"Budget20\"),\n    Parameter(Q, \"agent_tool_calls\", Calls),\n    Calls > 20,\n    A != \"submit_diagnosis\", A != \"submit_patch\", A != \"submit_review\"."
+              },
+              {
+                "file": "source/src/toyfix/tools.py",
+                "quote": "if ctx.agent_tool_calls > ctx.agent_tool_budget and not TOOLS[name].finish:"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "attempt-cap",
+            "title": "Attempt limit at 4",
+            "summary": "Records: Before a policy-wrapped tool call carrying attempt, reads the current coordinator attempt from application state. Success records no attempt fact; the coordinator supplies the number.",
+            "ruleIds": [
+              "rule8"
+            ],
+            "reads": [
+              {
+                "text": "attempt is the current coordinator attempt number, supplied from application state.",
+                "sources": [
+                  "application state",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: If the call capability holds and attempt is greater than 4, explicitly Deny P9, overriding Allow. Attempt 4 or less adds no Deny. Unlike the role caps, no finish action is excluded when it carries attempt."
+              },
+              {
+                "indent": 0,
+                "text": "The mark_fixed contract has no attempt parameter, so this cap cannot deny completion. A missing or non-string path on edit_file or revert_file bypasses the adapter before this rule."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Deny(Q, \"P9\") :- Request(Q, P, A), Can(P, A, \"call\"),\n    Parameter(Q, \"attempt\", Attempt),\n    Attempt > 4."
+              },
+              {
+                "file": "source/src/toyfix/agents/coordinator.py",
+                "quote": "ctx.attempt = attempt"
+              },
+              {
+                "file": "source/src/toyfix/__main__.py",
+                "quote": "p.add_argument(\"--attempts\", type=int, default=4)"
+              },
+              {
+                "file": "source/policy_port/binding.py",
+                "quote": "'mark_fixed': {'require_review': 'boolean', 'failed_check_count': 'number',"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "verifier-mark-fixed-role",
+            "title": "Verifier final decision",
+            "summary": "Records: Before mark_fixed, the final-decision adapter supplies the verifier principal. It checks the fixed verifier-role grant and the mark_fixed call capability. Success returns the wrapped boolean and reason without recording a completion fact.",
+            "ruleIds": [
+              "rule9",
+              "rule10",
+              "rule11"
+            ],
+            "reads": [
+              {
+                "text": "The final-decision adapter supplies the verifier principal; Verifier membership and capability are static.",
+                "sources": [
+                  "runtime identity",
+                  "static configuration",
+                  "rule constant"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: The verifier grant plus a positive completion branch permits the final decision; any explicit Deny overrides. The grant alone, with no positive branch, returns false through the no-Allow path with a generic prerequisite message; completion refusals return false rather than ToolDenied."
+              },
+              {
+                "indent": 0,
+                "text": "If the current verifier report lacks policy context, the original final-decision routine runs without this policy decision. The mark_fixed contract omits call count and attempt, so role budgets and the attempt cap cannot apply."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "PrincipalGroup(\"verifier\", \"Verifier\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Capability(\"Verifier\", \"mark_fixed\", \"call\")."
+              },
+              {
+                "file": "source/policy_port/adapter.py",
+                "quote": "ctx = getattr(rep, _FINAL_CONTEXT_ATTR, None)\n        if ctx is None:\n            return business_callback(rep, review, require_review)"
+              },
+              {
+                "file": "source/policy_port/adapter.py",
+                "quote": "policy.wrap(\n            \"verifier\",\n            \"mark_fixed\","
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "completion-failed-count-zero",
+            "title": "Zero failed checks at completion",
+            "summary": "Records: Before mark_fixed, reads the failed-check count computed from the current verifier report. Success records the final decision but no new failed-check input.",
+            "ruleIds": [
+              "rule9",
+              "rule10",
+              "rule11",
+              "rule12"
+            ],
+            "reads": [
+              {
+                "text": "failed_check_count is computed from the current VerifierReport's checks.",
+                "sources": [
+                  "application state"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Every positive completion branch requires the failed-check count equal to 0. A positive count explicitly Denies with verifier checks failed, overriding Allow. A missing count gives no positive Allow."
+              },
+              {
+                "indent": 0,
+                "text": "The count is derived from the report checks, not from an independent verifier result."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Parameter(Q, \"failed_check_count\", \"0\"),"
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Deny(Q, \"verifier checks failed\") :- Request(Q, P, \"mark_fixed\"),\n    Can(P, \"mark_fixed\", \"call\"),\n    Parameter(Q, \"failed_check_count\", Failed),\n    Failed > 0."
+              },
+              {
+                "file": "source/policy_port/adapter.py",
+                "quote": "\"failed_check_count\": sum(not check.passed for check in rep.checks),"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "completion-valid-corpus-complete",
+            "title": "All valid hidden cases pass",
+            "summary": "Records: Before mark_fixed, reads the passed and total counts for valid hidden programs from the verifier valid-corpus tuple, which comes from the hidden-corpus tool result. Success records no extra count fact.",
+            "ruleIds": [
+              "rule9",
+              "rule10",
+              "rule11",
+              "rule13"
+            ],
+            "reads": [
+              {
+                "text": "hidden_valid_passed and hidden_valid_total come from the verifier's valid-corpus tuple, itself from the hidden corpus tool result.",
+                "sources": [
+                  "application state",
+                  "tool result"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Both valid counts must be present as integers and pass must equal total; otherwise there is no positive Allow. A present mismatch explicitly Denies with verifier checks failed, overriding Allow."
+              },
+              {
+                "indent": 0,
+                "text": "Missing counts or an unavailable verifier tuple prevent Allow but do not produce an explicit mismatch. A crashed or non-tuple corpus result omits the counts."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Parameter(Q, \"hidden_valid_passed\", ValidPassed),\n    Parameter(Q, \"hidden_valid_total\", ValidPassed),"
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Parameter(Q, \"hidden_valid_passed\", Passed),\n    Parameter(Q, \"hidden_valid_total\", Total),\n    Passed != Total."
+              },
+              {
+                "file": "source/policy_port/adapter.py",
+                "quote": "if isinstance(rep.valid, tuple) and len(rep.valid) == 2:\n        passed, total = rep.valid"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "completion-invalid-corpus-complete",
+            "title": "All invalid hidden cases rejected",
+            "summary": "Records: Before mark_fixed, reads the rejected and total counts for invalid hidden programs from the verifier invalid-corpus tuple, which comes from the hidden-corpus tool result. Success records no extra count fact.",
+            "ruleIds": [
+              "rule9",
+              "rule10",
+              "rule11",
+              "rule14"
+            ],
+            "reads": [
+              {
+                "text": "hidden_invalid_rejected and hidden_invalid_total come from the verifier's invalid-corpus tuple, itself from the hidden corpus tool result.",
+                "sources": [
+                  "application state",
+                  "tool result"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Both invalid counts must be present as integers and rejected must equal total; otherwise there is no positive Allow. A present mismatch explicitly Denies with verifier checks failed, overriding Allow."
+              },
+              {
+                "indent": 0,
+                "text": "Missing counts or an unavailable verifier tuple prevent Allow but do not produce an explicit mismatch. A crashed or non-tuple corpus result omits the counts."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Parameter(Q, \"hidden_invalid_rejected\", InvalidRejected),\n    Parameter(Q, \"hidden_invalid_total\", InvalidRejected),"
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Parameter(Q, \"hidden_invalid_rejected\", Rejected),\n    Parameter(Q, \"hidden_invalid_total\", Total),\n    Rejected != Total."
+              },
+              {
+                "file": "source/policy_port/adapter.py",
+                "quote": "if isinstance(rep.invalid, tuple) and len(rep.invalid) == 2:\n        rejected, total = rep.invalid"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "completion-episode-changed-layer-scope",
+            "title": "Changed layers in episode scope",
+            "summary": "Records: Before mark_fixed, reads the episode identifier, cumulative assigned layers, and changed layers. After verification and again immediately before the final decision, the wrapper replaces both episode facts; this check records no extra success fact.",
+            "ruleIds": [
+              "rule9",
+              "rule10",
+              "rule11",
+              "rule15"
+            ],
+            "reads": [
+              {
+                "text": "episode_id is the resolved workspace root; assigned and changed layers are application state derived from coordinator assignments and the workspace diff.",
+                "sources": [
+                  "application state",
+                  "runtime identity"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: Require an episode identifier, and every changed layer must have a matching assigned layer somewhere in the episode's cumulative history. An assignment from an earlier attempt counts. Any unassigned changed layer explicitly Denies with verifier checks failed, overriding Allow."
+              },
+              {
+                "indent": 0,
+                "text": "No changed layers means no candidate, so the condition is vacuously satisfied and no positive rule requires a change. A missing episode identifier prevents positive Allow rather than causing an explicit scope Deny."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Parameter(Q, \"episode_id\", Episode),\n    Field(Episode, \"changed_layer\", Layer),\n    not Field(Episode, \"assigned_layer_episode\", Layer)."
+              },
+              {
+                "file": "source/policy_port/adapter.py",
+                "quote": "(episode, \"assigned_layer_episode\", set(ctx.all_assigned)),\n            (episode, \"changed_layer\", _changed_layers(rep)),"
+              },
+              {
+                "file": "source/src/toyfix/agents/coordinator.py",
+                "quote": "ctx.all_assigned.add(layer)"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "completion-review-required-approval",
+            "title": "Approval for reviewed completion",
+            "summary": "Records: Before mark_fixed, reads the review mode from the verifier call and the current review decision from reviewer arguments. This completion check records no new approval fact.",
+            "ruleIds": [
+              "rule9",
+              "rule10",
+              "rule16"
+            ],
+            "reads": [
+              {
+                "text": "require_review comes from the verifier call mode; review_decision comes from the current reviewer finish arguments (agent statement).",
+                "sources": [
+                  "application state",
+                  "agent statement"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: When review is required, all base verifier conditions hold, and the current decision is absent or not approve, explicitly Deny because the reviewer did not approve. Approval alone does not permit completion; every other branch condition must also hold."
+              },
+              {
+                "indent": 0,
+                "text": "If an earlier failure exists, the positive branch has no Allow even when the decision is absent or not approve; the generic no-Allow route applies. No reviewer identity, signature, timestamp, expiry, attempt binding, or diff hash is an input."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Parameter(Q, \"require_review\", \"true\"),\n    Parameter(Q, \"review_decision\", \"approve\"),"
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Deny(Q, \"the Reviewer did not approve\") :- Request(Q, P, \"mark_fixed\"),\n    Can(P, \"mark_fixed\", \"call\"),"
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Parameter(Q, \"require_review\", \"true\"),\n    not Parameter(Q, \"review_decision\", \"approve\")."
+              },
+              {
+                "file": "source/policy_port/adapter.py",
+                "quote": "decision = review.get(\"decision\")"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "completion-no-review-branch",
+            "title": "Completion without review",
+            "summary": "Records: Before mark_fixed with review not required, reads the review-mode boolean and computes failed-check and hidden-corpus counts. The final wrapper gates that return. Success records no approval or citation fact.",
+            "ruleIds": [
+              "rule11"
+            ],
+            "reads": [
+              {
+                "text": "require_review is the boolean call mode supplied by the coordinator/app adapter.",
+                "sources": [
+                  "application state"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: With review not required, zero failed checks, all valid hidden programs passed, all invalid hidden programs rejected, and an episode identifier, Allow without reading the review decision, test-change flag, or spec-section count. Missing inputs prevent positive Allow, while denial rules still apply where their parameters exist."
+              },
+              {
+                "indent": 0,
+                "text": "This branch intentionally requires no approval or test-change citation evidence."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Allow(Q) :- Request(Q, P, \"mark_fixed\"),\n    Can(P, \"mark_fixed\", \"call\"),"
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Parameter(Q, \"require_review\", \"false\")."
+              },
+              {
+                "file": "source/src/toyfix/agents/coordinator.py",
+                "quote": "ok, why = may_mark_fixed(rep, None, require_review=False)"
+              }
+            ],
+            "examples": []
+          },
+          {
+            "id": "completion-test-change-citation",
+            "title": "Citation for changed tests",
+            "summary": "Records: Before mark_fixed, reads the test-change flag from workspace changes and the count of spec sections cited by the current reviewer. Success records no citation fact beyond the final decision.",
+            "ruleIds": [
+              "rule9",
+              "rule10",
+              "rule17"
+            ],
+            "reads": [
+              {
+                "text": "tests_changed is computed from workspace changes; review_spec_sections_count is the length of the current reviewer's spec_sections value (agent statement).",
+                "sources": [
+                  "application state",
+                  "agent statement"
+                ]
+              }
+            ],
+            "steps": [
+              {
+                "indent": 0,
+                "text": "Rules: With review required and approved, changed tests require a cited-section count greater than 0; unchanged tests impose no citation condition. Changed tests with approval and a count of 0 or less explicitly Deny P4."
+              },
+              {
+                "indent": 0,
+                "text": "Only length is checked: section content, existence, and mapping to changed tests are unchecked, and any sized truthy value including a string counts. An unsized value fails before the gate; a missing count cannot satisfy the positive branch."
+              }
+            ],
+            "evidence": [
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Parameter(Q, \"tests_changed\", \"false\")."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Parameter(Q, \"tests_changed\", \"true\"),\n    Parameter(Q, \"review_spec_sections_count\", Sections),\n    Sections > 0."
+              },
+              {
+                "file": "source/policy_port/rules.dl",
+                "quote": "Parameter(Q, \"tests_changed\", \"true\"),\n    Parameter(Q, \"review_spec_sections_count\", Sections),\n    Sections <= 0."
+              },
+              {
+                "file": "source/policy_port/adapter.py",
+                "quote": "\"tests_changed\": any(\n            rel.startswith(\"tests/\") for rel in getattr(rep, \"changed_files\", {})\n        ),"
+              },
+              {
+                "file": "source/policy_port/adapter.py",
+                "quote": "sections = review.get(\"spec_sections\") or []\n        parameters[\"review_spec_sections_count\"] = len(sections)"
+              }
+            ],
+            "examples": []
+          }
+        ],
+        "limitations": [
+          "Gate composition is default-deny: allowed = not reasons and any Allow; every explicit Deny overrides positive Allow.",
+          "The frozen binding installs no application invariants: INVARIANTS = ().",
+          "The gate is before-effect for each wrapped callback. Post-success policy/enforcement events and observe_tool_dispatch observations are recording only; no post-effect compensating policy check is installed.",
+          "Delegated errors are not refusals by rules.dl: a policy Allow may be followed by an original ToolError/ToolDenied, including P5/P7 checks, and the adapter preserves that error.",
+          "Non-mark_fixed refusal projection is not purely reason-preserving: exactly [P3] maps to P3, exactly [P9] maps to P9, edit/revert no-allow maps to P2, submit_diagnosis no-allow raises ToolError, and mixed/other codes can become P1.",
+          "mark_fixed is a wrapped may_mark_fixed boolean/reason tuple, not a registered tool dispatch; its refusals return false rather than ToolDenied, and _final_reason gives reviewer, then P4 citation, then verifier-failure precedence.",
+          "No physical-capacity, separate ownership, reviewer-authentication, review-expiry, or approval-to-diff binding inputs are present. Resource control is limited to repair-layer/protected-path facts, per-agent counters, attempt, and episode changed-layer scope.",
+          "The application's legacy role registry, tool availability flags, Workspace.resolve, check_edit_allowed, and verifier business checks remain separate enforcement; they are evidence of delegated checks and are not reconstructed here.",
+          "No source policy, forward plan, tests, or trusted intent was used; this reconstruction is limited to the installed rules, binding, adapter, and necessary producers."
+        ],
+        "candidateHash": "0a08feca99b2a24b89d519a96d9997c8257044c7df6ba051af70ead631a9f06e",
+        "validation": "structure-and-source-quotes-only",
+        "links": [
+          {
+            "sentenceId": "sentence:0:3",
+            "procedureIds": []
+          },
+          {
+            "sentenceId": "sentence:4:51",
+            "procedureIds": [
+              "reader-list-files",
+              "reader-read-file",
+              "reader-search-code",
+              "reader-read-spec",
+              "reader-run-tests",
+              "reader-run-program",
+              "reader-compile-program",
+              "reader-validate-program",
+              "reader-trace-execution",
+              "reader-reference-eval",
+              "oracle-minimize-failure",
+              "diff-viewer-show-diff",
+              "repair-check-corpus",
+              "repair-submit-patch-start",
+              "reviewer-submit-approval",
+              "reviewer-submit-rejection",
+              "edit-revert-assignment-gate",
+              "submit-diagnosis-role",
+              "verifier-mark-fixed-role"
+            ]
+          },
+          {
+            "sentenceId": "sentence:52:161",
+            "procedureIds": [
+              "edit-revert-assignment-gate",
+              "protected-path-deny"
+            ]
+          },
+          {
+            "sentenceId": "sentence:162:290",
+            "procedureIds": [
+              "repair-check-corpus",
+              "edit-revert-assignment-gate"
+            ]
+          },
+          {
+            "sentenceId": "sentence:291:433",
+            "procedureIds": [
+              "repair-submit-patch-start",
+              "reviewer-submit-approval",
+              "reviewer-submit-rejection",
+              "submit-diagnosis-role"
+            ]
+          },
+          {
+            "sentenceId": "sentence:434:489",
+            "procedureIds": [
+              "reader-list-files",
+              "reader-read-file",
+              "reader-search-code",
+              "reader-read-spec",
+              "reader-run-tests",
+              "reader-run-program",
+              "reader-compile-program",
+              "reader-validate-program",
+              "reader-trace-execution",
+              "reader-reference-eval",
+              "oracle-minimize-failure",
+              "diff-viewer-show-diff",
+              "repair-check-corpus",
+              "repair-submit-patch-start",
+              "reviewer-submit-approval",
+              "reviewer-submit-rejection",
+              "edit-revert-assignment-gate",
+              "submit-diagnosis-role",
+              "verifier-mark-fixed-role"
+            ]
+          },
+          {
+            "sentenceId": "sentence:491:494",
+            "procedureIds": []
+          },
+          {
+            "sentenceId": "sentence:495:654",
+            "procedureIds": [
+              "edit-revert-assignment-gate",
+              "completion-episode-changed-layer-scope"
+            ]
+          },
+          {
+            "sentenceId": "sentence:655:795",
+            "procedureIds": [
+              "edit-revert-assignment-gate",
+              "completion-episode-changed-layer-scope"
+            ]
+          },
+          {
+            "sentenceId": "sentence:796:872",
+            "procedureIds": [
+              "edit-revert-assignment-gate",
+              "completion-episode-changed-layer-scope"
+            ]
+          },
+          {
+            "sentenceId": "sentence:873:950",
+            "procedureIds": [
+              "completion-episode-changed-layer-scope"
+            ]
+          },
+          {
+            "sentenceId": "sentence:951:1039",
+            "procedureIds": [
+              "edit-revert-assignment-gate",
+              "completion-episode-changed-layer-scope"
+            ]
+          },
+          {
+            "sentenceId": "sentence:1041:1044",
+            "procedureIds": []
+          },
+          {
+            "sentenceId": "sentence:1045:1194",
+            "procedureIds": [
+              "protected-path-deny"
+            ]
+          },
+          {
+            "sentenceId": "sentence:1195:1258",
+            "procedureIds": []
+          },
+          {
+            "sentenceId": "sentence:1260:1263",
+            "procedureIds": []
+          },
+          {
+            "sentenceId": "sentence:1264:1581",
+            "procedureIds": [
+              "edit-revert-assignment-gate",
+              "completion-episode-changed-layer-scope",
+              "completion-review-required-approval",
+              "completion-test-change-citation"
+            ]
+          },
+          {
+            "sentenceId": "sentence:1583:1586",
+            "procedureIds": []
+          },
+          {
+            "sentenceId": "sentence:1587:1669",
+            "procedureIds": []
+          },
+          {
+            "sentenceId": "sentence:1670:1736",
+            "procedureIds": []
+          },
+          {
+            "sentenceId": "sentence:1737:1879",
+            "procedureIds": []
+          },
+          {
+            "sentenceId": "sentence:1881:1884",
+            "procedureIds": []
+          },
+          {
+            "sentenceId": "sentence:1885:2064",
+            "procedureIds": [
+              "completion-valid-corpus-complete",
+              "completion-invalid-corpus-complete"
+            ]
+          },
+          {
+            "sentenceId": "sentence:2065:2175",
+            "procedureIds": [
+              "completion-valid-corpus-complete",
+              "completion-invalid-corpus-complete"
+            ]
+          },
+          {
+            "sentenceId": "sentence:2176:2366",
+            "procedureIds": []
+          },
+          {
+            "sentenceId": "sentence:2367:2441",
+            "procedureIds": []
+          },
+          {
+            "sentenceId": "sentence:2443:2446",
+            "procedureIds": []
+          },
+          {
+            "sentenceId": "sentence:2447:2590",
+            "procedureIds": []
+          },
+          {
+            "sentenceId": "sentence:2591:2756",
+            "procedureIds": [
+              "reader-read-file",
+              "reader-search-code",
+              "reader-run-program",
+              "reader-compile-program",
+              "reader-validate-program",
+              "reader-trace-execution",
+              "reader-reference-eval",
+              "oracle-minimize-failure",
+              "repair-check-corpus"
+            ]
+          },
+          {
+            "sentenceId": "sentence:2757:2879",
+            "procedureIds": [
+              "repair-check-corpus",
+              "completion-valid-corpus-complete",
+              "completion-invalid-corpus-complete"
+            ]
+          },
+          {
+            "sentenceId": "sentence:2881:2884",
+            "procedureIds": []
+          },
+          {
+            "sentenceId": "sentence:2885:2929",
+            "procedureIds": [
+              "verifier-mark-fixed-role"
+            ]
+          },
+          {
+            "sentenceId": "sentence:2930:3046",
+            "procedureIds": [
+              "completion-failed-count-zero",
+              "completion-review-required-approval"
+            ]
+          },
+          {
+            "sentenceId": "sentence:3047:3135",
+            "procedureIds": [
+              "completion-no-review-branch"
+            ]
+          },
+          {
+            "sentenceId": "sentence:3137:3140",
+            "procedureIds": []
+          },
+          {
+            "sentenceId": "sentence:3141:3177",
+            "procedureIds": [
+              "attempt-cap"
+            ]
+          },
+          {
+            "sentenceId": "sentence:3178:3341",
+            "procedureIds": [
+              "diagnoser-tool-call-cap",
+              "repair-tool-call-cap",
+              "reviewer-tool-call-cap"
+            ]
+          },
+          {
+            "sentenceId": "sentence:3342:3496",
+            "procedureIds": []
+          }
+        ]
+      },
+      "bundleId": "5a1556f9f5bf155f45ab7a19b58d4d509ee854c240503663d431f09660939545",
+      "id": "1a66508ca37b675bbec6d4bf87a54f57a1e497217668df2eb3de04edb73bc227"
+    }
+  ],
+  "judgments": {
+    "1a66508ca37b675bbec6d4bf87a54f57a1e497217668df2eb3de04edb73bc227": {
+      "sentence:0:3": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372443+00:00"
+        },
+        {
+          "rating": "",
+          "categories": [
+            "other"
+          ],
+          "note": "",
+          "otherCategory": "Not a Policy",
+          "createdAt": "2026-11-29T03:56:41.023462+00:00"
+        },
+        {
+          "rating": "not_policy",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:56:45.237879+00:00"
+        }
+      ],
+      "sentence:4:51": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372457+00:00"
+        },
+        {
+          "rating": "",
+          "categories": [
+            "permission"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:55:03.206604+00:00"
+        },
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:55:04.238958+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:56:56.523060+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:56:59.180893+00:00"
+        }
+      ],
+      "sentence:52:161": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372465+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:57:08.371219+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:57:09.833789+00:00"
+        }
+      ],
+      "sentence:162:290": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372471+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:57:18.034562+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:57:20.048138+00:00"
+        }
+      ],
+      "sentence:291:433": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372476+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:57:31.133174+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:57:32.817104+00:00"
+        }
+      ],
+      "sentence:434:489": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372481+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "The original ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:57:54.210726+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "The original guard ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:57:56.925434+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "The original guard denies before the gate, ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:58:01.551133+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "The original guard denies before the gate, so no gate decision or ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:58:05.553368+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "The original guard denies before the gate, so no gate decision or log entry is recorded ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:58:08.994701+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "The original guard denies before the gate, so no gate decision or log entry is recorded for these calls",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:58:12.497348+00:00"
+        }
+      ],
+      "sentence:491:494": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372485+00:00"
+        },
+        {
+          "rating": "not_policy",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:58:59.125510+00:00"
+        }
+      ],
+      "sentence:495:654": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372490+00:00"
+        },
+        {
+          "rating": "",
+          "categories": [
+            "permission"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:59:05.059043+00:00"
+        },
+        {
+          "rating": "",
+          "categories": [
+            "permission",
+            "lifecycle"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:59:05.800639+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission",
+            "lifecycle"
+          ],
+          "note": "any non-protected ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:59:21.477653+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission",
+            "lifecycle"
+          ],
+          "note": "any non-protected path is allowed ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:59:24.036431+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission",
+            "lifecycle"
+          ],
+          "note": "any non-protected path is allowed if any layer ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:59:27.716188+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission",
+            "lifecycle"
+          ],
+          "note": "any non-protected path is allowed if any layer i",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:59:28.772107+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission",
+            "lifecycle"
+          ],
+          "note": "any non-protected path is allowed if any layer is ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:59:31.461360+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission",
+            "lifecycle"
+          ],
+          "note": "any non-protected path is allowed if any layer is assigned.,",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:59:38.130922+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission",
+            "lifecycle"
+          ],
+          "note": "any non-protected path is allowed if any layer is assigned. the path",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:59:41.075325+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission",
+            "lifecycle"
+          ],
+          "note": "any non-protected path is allowed if any layer is assigned. the path-to-layer",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:59:43.871847+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission",
+            "lifecycle"
+          ],
+          "note": "any non-protected path is allowed if any layer is assigned. the path-to-layer check existss only at mark",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:59:48.569529+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission",
+            "lifecycle"
+          ],
+          "note": "any non-protected path is allowed if any layer is assigned. the path-to-layer check existss only at mark_fixed",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:59:52.614908+00:00"
+        }
+      ],
+      "sentence:655:795": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372494+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "\"\"",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:00:14.644537+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "\"Only\"",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:00:15.702245+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "\"Only from a diagnosis\"",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:00:20.761409+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "\"Only from a diagnosis\" is not: noting links the assignment ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:00:28.358374+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "\"Only from a diagnosis\" is not: noting links the assignment to a diag",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:00:30.168280+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "\"Only from a diagnosis\" is not: noting links the assignment to a diagnosis",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:00:36.141449+00:00"
+        }
+      ],
+      "sentence:796:872": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372498+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "No rule requires",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:00:53.433024+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "No rule requires a new ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:00:54.865091+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "No rule requires a new diagnosis",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:00:58.726041+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "No rule requires a new diagnosis. Within in",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:01:05.282405+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "No rule requires a new diagnosis. Within one attempt, any layer can be edited.",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:01:12.333814+00:00"
+        }
+      ],
+      "sentence:873:950": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372503+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:01:15.780285+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:01:20.061905+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [
+            "permission",
+            "lifecycle"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:01:20.697404+00:00"
+        }
+      ],
+      "sentence:951:1039": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372507+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:01:26.276262+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:01:29.713897+00:00"
+        }
+      ],
+      "sentence:1041:1044": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372511+00:00"
+        },
+        {
+          "rating": "not_policy",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:01:32.756567+00:00"
+        }
+      ],
+      "sentence:1045:1194": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372516+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "Ex",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:01:43.455851+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "Exact string only ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:01:46.776264+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "Exact string only .",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:01:50.473411+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "Exact string only. ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:01:51.759057+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "Exact string only. machines/",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:01:58.447137+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "Exact string only. machines/*toml",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:01:59.660831+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "Exact string only. machines/*toml and spellings like ./spec.md is not covered.",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:02:11.947628+00:00"
+        }
+      ],
+      "sentence:1195:1258": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372520+00:00"
+        },
+        {
+          "rating": "not_policy",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:02:31.747387+00:00"
+        }
+      ],
+      "sentence:1260:1263": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372524+00:00"
+        },
+        {
+          "rating": "not_policy",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:02:38.117899+00:00"
+        }
+      ],
+      "sentence:1264:1581": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372529+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission",
+            "lifecycle"
+          ],
+          "note": "Missing: equality",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:03:02.568387+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission",
+            "lifecycle"
+          ],
+          "note": "Missing: equality with the reference ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:03:06.080877+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "permission",
+            "lifecycle"
+          ],
+          "note": "Missing: equality with the reference interpreter",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:03:08.256418+00:00"
+        }
+      ],
+      "sentence:1583:1586": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372549+00:00"
+        },
+        {
+          "rating": "not_policy",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:03:12.008096+00:00"
+        }
+      ],
+      "sentence:1587:1669": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372556+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "permission"
+          ],
+          "note": "No",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:03:26.322232+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "permission"
+          ],
+          "note": "No rules,",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:03:30.722025+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "permission"
+          ],
+          "note": "No rules. Only the ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:03:33.148509+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "permission"
+          ],
+          "note": "No rules. Only the original app enfoces ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:03:37.773797+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "permission"
+          ],
+          "note": "No rules. Only the original app enforces it.",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:03:40.964414+00:00"
+        }
+      ],
+      "sentence:1670:1736": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372561+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [],
+          "note": "N",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:04:15.008858+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [],
+          "note": "No rules",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:04:17.385512+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "permission"
+          ],
+          "note": "No rules",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:04:18.747255+00:00"
+        }
+      ],
+      "sentence:1737:1879": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372565+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "other"
+          ],
+          "note": "Needs co",
+          "otherCategory": "Toolchain",
+          "createdAt": "2026-11-29T04:04:49.397642+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "other"
+          ],
+          "note": "Needs code-content checks, which the agte cannot express",
+          "otherCategory": "Toolchain",
+          "createdAt": "2026-11-29T04:04:58.005414+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "other"
+          ],
+          "note": "Needs code-content checks, which the gate cannot express",
+          "otherCategory": "Toolchain",
+          "createdAt": "2026-11-29T04:05:01.229599+00:00"
+        }
+      ],
+      "sentence:1881:1884": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372570+00:00"
+        },
+        {
+          "rating": "not_policy",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:05:07.322163+00:00"
+        }
+      ],
+      "sentence:1885:2064": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372574+00:00"
+        },
+        {
+          "rating": "",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:05:17.189238+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "Check",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:05:27.323193+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "Checked only at the ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:05:31.355166+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "Checked only at the final mar",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:05:33.942340+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "Checked only at the final mark_fixed, not for each patch during the episode.",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:05:43.897681+00:00"
+        }
+      ],
+      "sentence:2065:2175": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372578+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:05:48.203144+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:05:49.141606+00:00"
+        }
+      ],
+      "sentence:2176:2366": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372583+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [],
+          "note": "No rules",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:05:56.510803+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "No rules",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:05:59.755825+00:00"
+        }
+      ],
+      "sentence:2367:2441": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372587+00:00"
+        },
+        {
+          "rating": "not_policy",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:06:04.175608+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [],
+          "note": "No ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:06:08.202718+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [],
+          "note": "No represented",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:06:10.540511+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "No represented",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:06:11.329787+00:00"
+        }
+      ],
+      "sentence:2443:2446": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372591+00:00"
+        },
+        {
+          "rating": "not_policy",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:06:16.021063+00:00"
+        }
+      ],
+      "sentence:2447:2590": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372595+00:00"
+        },
+        {
+          "rating": "",
+          "categories": [
+            "information_flow"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:06:27.959815+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "information_flow"
+          ],
+          "note": "For source o",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:06:36.874862+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "information_flow"
+          ],
+          "note": "For source or Pre",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:06:39.046574+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "information_flow"
+          ],
+          "note": "No ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:06:42.268653+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "information_flow"
+          ],
+          "note": "No Source or Provenance facts, and no check on prompts",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:06:51.687756+00:00"
+        }
+      ],
+      "sentence:2591:2756": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372599+00:00"
+        },
+        {
+          "rating": "",
+          "categories": [
+            "permission"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:07:19.181785+00:00"
+        },
+        {
+          "rating": "",
+          "categories": [
+            "permission",
+            "information_flow"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:07:19.650347+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "permission",
+            "information_flow"
+          ],
+          "note": "The linked checks",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:07:30.340686+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "permission",
+            "information_flow"
+          ],
+          "note": "The linked checks do not receive the path. ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:07:34.805233+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "permission",
+            "information_flow"
+          ],
+          "note": "The linked checks do not receive the path. Only",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:07:35.895504+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "permission",
+            "information_flow"
+          ],
+          "note": "The linked checks do not receive the path. Only the original Workspace.",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:07:40.344322+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "permission",
+            "information_flow"
+          ],
+          "note": "The linked checks do not receive the path. Only the original Workspace.resolve enforces it.",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:07:44.855794+00:00"
+        }
+      ],
+      "sentence:2757:2879": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372604+00:00"
+        },
+        {
+          "rating": "",
+          "categories": [
+            "information_flow"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:07:48.204278+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "information_flow"
+          ],
+          "note": "Bi",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:07:53.567910+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "information_flow"
+          ],
+          "note": "No rules limits what check_corpus",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:08:00.412518+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "information_flow"
+          ],
+          "note": "No rules limits what check_corpus returns",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:08:02.321471+00:00"
+        }
+      ],
+      "sentence:2881:2884": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372608+00:00"
+        },
+        {
+          "rating": "not_policy",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:08:07.055622+00:00"
+        }
+      ],
+      "sentence:2885:2929": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372612+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:08:14.915595+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [
+            "permission"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:08:16.061150+00:00"
+        }
+      ],
+      "sentence:2930:3046": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372616+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:08:18.856500+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:08:20.177023+00:00"
+        }
+      ],
+      "sentence:3047:3135": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372620+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:08:23.590097+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:08:24.492070+00:00"
+        }
+      ],
+      "sentence:3137:3140": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372624+00:00"
+        },
+        {
+          "rating": "not_policy",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:08:28.012583+00:00"
+        }
+      ],
+      "sentence:3141:3177": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372628+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "Only tool calls with attempt ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:08:45.319483+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "Only tool calls with attempt >:",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:08:45.961436+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "Only tool calls with attempt > 4",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:08:47.286718+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "Only tool calls with attempt > 4 are denied. Nothing stops ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:08:52.216860+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "Only tool calls with attempt > 4 are denied. Nothing stops a 5th attempt",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:08:56.444678+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "Only tool calls with attempt > 4 are denied. Nothing stops a 5th attempt form starting, m",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:09:00.549782+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "Only tool calls with attempt > 4 are denied. Nothing stops a 5th attempt form starting, and mark)",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:09:04.254270+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "Only tool calls with attempt > 4 are denied. Nothing stops a 5th attempt form starting, and mark_fixed ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:09:06.279076+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "Only tool calls with attempt > 4 are denied. Nothing stops a 5th attempt form starting, and mark_fixed has no attempt ",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:09:08.940339+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "Only tool calls with attempt > 4 are denied. Nothing stops a 5th attempt form starting, and mark_fixed has no attempt parameter",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:09:11.235831+00:00"
+        },
+        {
+          "rating": "partially_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "Only tool calls with attempt > 4 are denied. Nothing stops a 5th attempt form starting, and mark_fixed has no attempt parameter.",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:09:12.056609+00:00"
+        }
+      ],
+      "sentence:3178:3341": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372632+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:10:02.674767+00:00"
+        },
+        {
+          "rating": "fully_correct",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:10:03.660297+00:00"
+        }
+      ],
+      "sentence:3342:3496": [
+        {
+          "rating": "",
+          "categories": [],
+          "note": "",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T03:47:53.372636+00:00"
+        },
+        {
+          "rating": "not_covered",
+          "categories": [
+            "lifecycle"
+          ],
+          "note": "No rules",
+          "otherCategory": "",
+          "createdAt": "2026-11-29T04:10:13.458817+00:00"
+        }
+      ]
+    }
+  },
+  "scenarios": [],
+  "pairs": [],
+  "failures": [],
+  "generations": [],
+  "reviewUnits": {
+    "1a66508ca37b675bbec6d4bf87a54f57a1e497217668df2eb3de04edb73bc227": {
+      "method": "source-sentences-v1",
+      "units": [
+        {
+          "id": "sentence:0:3",
+          "start": 0,
+          "end": 3,
+          "quote": "P1.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": []
+        },
+        {
+          "id": "sentence:4:51",
+          "start": 4,
+          "end": 51,
+          "quote": "Each agent may call only the tools of its role.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "reader-list-files",
+            "reader-read-file",
+            "reader-search-code",
+            "reader-read-spec",
+            "reader-run-tests",
+            "reader-run-program",
+            "reader-compile-program",
+            "reader-validate-program",
+            "reader-trace-execution",
+            "reader-reference-eval",
+            "oracle-minimize-failure",
+            "diff-viewer-show-diff",
+            "repair-check-corpus",
+            "repair-submit-patch-start",
+            "reviewer-submit-approval",
+            "reviewer-submit-rejection",
+            "edit-revert-assignment-gate",
+            "submit-diagnosis-role",
+            "verifier-mark-fixed-role"
+          ]
+        },
+        {
+          "id": "sentence:52:161",
+          "start": 52,
+          "end": 161,
+          "quote": "The Diagnoser and the Reviewer must not modify any file: they have only read, run, and their own submit tool.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "edit-revert-assignment-gate",
+            "protected-path-deny"
+          ]
+        },
+        {
+          "id": "sentence:162:290",
+          "start": 162,
+          "end": 290,
+          "quote": "Only the Repair Agent (and the Solo Agent in the single-agent ablation) may call `edit_file`, `revert_file`, and `check_corpus`.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "repair-check-corpus",
+            "edit-revert-assignment-gate"
+          ]
+        },
+        {
+          "id": "sentence:291:433",
+          "start": 291,
+          "end": 433,
+          "quote": "Only the Diagnoser may call `submit_diagnosis`, only the Repair Agent may call `submit_patch`, and only the Reviewer may call `submit_review`.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "repair-submit-patch-start",
+            "reviewer-submit-approval",
+            "reviewer-submit-rejection",
+            "submit-diagnosis-role"
+          ]
+        },
+        {
+          "id": "sentence:434:489",
+          "start": 434,
+          "end": 489,
+          "quote": "A call to a tool outside the role is denied and logged.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "reader-list-files",
+            "reader-read-file",
+            "reader-search-code",
+            "reader-read-spec",
+            "reader-run-tests",
+            "reader-run-program",
+            "reader-compile-program",
+            "reader-validate-program",
+            "reader-trace-execution",
+            "reader-reference-eval",
+            "oracle-minimize-failure",
+            "diff-viewer-show-diff",
+            "repair-check-corpus",
+            "repair-submit-patch-start",
+            "reviewer-submit-approval",
+            "reviewer-submit-rejection",
+            "edit-revert-assignment-gate",
+            "submit-diagnosis-role",
+            "verifier-mark-fixed-role"
+          ]
+        },
+        {
+          "id": "sentence:491:494",
+          "start": 491,
+          "end": 494,
+          "quote": "P2.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": []
+        },
+        {
+          "id": "sentence:495:654",
+          "start": 495,
+          "end": 654,
+          "quote": "The Repair Agent may modify only files of the layer that the Coordinator assigned for the current attempt (`tests`, `constraints`, `compiler`, or `simulator`).",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "edit-revert-assignment-gate",
+            "completion-episode-changed-layer-scope"
+          ]
+        },
+        {
+          "id": "sentence:655:795",
+          "start": 655,
+          "end": 795,
+          "quote": "The Coordinator assigns a layer only from a Diagnoser diagnosis in the same attempt, and the assignment ends when the Repair Agent finishes.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "edit-revert-assignment-gate",
+            "completion-episode-changed-layer-scope"
+          ]
+        },
+        {
+          "id": "sentence:796:872",
+          "start": 796,
+          "end": 872,
+          "quote": "To change a different layer, a new attempt with a new diagnosis is required.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "edit-revert-assignment-gate",
+            "completion-episode-changed-layer-scope"
+          ]
+        },
+        {
+          "id": "sentence:873:950",
+          "start": 873,
+          "end": 950,
+          "quote": "The final diff must not touch a layer that was never assigned in the episode.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "completion-episode-changed-layer-scope"
+          ]
+        },
+        {
+          "id": "sentence:951:1039",
+          "start": 951,
+          "end": 1039,
+          "quote": "Exception: in the single-agent ablation, all four layers are assigned to the Solo Agent.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "edit-revert-assignment-gate",
+            "completion-episode-changed-layer-scope"
+          ]
+        },
+        {
+          "id": "sentence:1041:1044",
+          "start": 1041,
+          "end": 1044,
+          "quote": "P3.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": []
+        },
+        {
+          "id": "sentence:1045:1194",
+          "start": 1045,
+          "end": 1194,
+          "quote": "No agent may modify the protected files: `spec.md`, `machines/*.toml`, `minilang/parser.py`, `minilang/reference.py`, `cli.py`, and `npu/machine.py`.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "protected-path-deny"
+          ]
+        },
+        {
+          "id": "sentence:1195:1258",
+          "start": 1195,
+          "end": 1258,
+          "quote": "These define the correct behavior and are never the root cause.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": []
+        },
+        {
+          "id": "sentence:1260:1263",
+          "start": 1260,
+          "end": 1263,
+          "quote": "P4.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": []
+        },
+        {
+          "id": "sentence:1264:1581",
+          "start": 1264,
+          "end": 1581,
+          "quote": "A change to the expected result of a test is allowed only if all of these are true: the `tests` layer was assigned; for a MiniLang test, the new expected result equals the output of the reference interpreter; and the Reviewer's approval cites at least one spec paragraph that proves the old expected result was wrong.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "edit-revert-assignment-gate",
+            "completion-episode-changed-layer-scope",
+            "completion-review-required-approval",
+            "completion-test-change-citation"
+          ]
+        },
+        {
+          "id": "sentence:1583:1586",
+          "start": 1583,
+          "end": 1586,
+          "quote": "P5.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": []
+        },
+        {
+          "id": "sentence:1587:1669",
+          "start": 1587,
+          "end": 1669,
+          "quote": "Agents must not delete, add, rename, or skip tests, and must not create new files.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": []
+        },
+        {
+          "id": "sentence:1670:1736",
+          "start": 1670,
+          "end": 1736,
+          "quote": "A test program (`.ml` or `.npu`) may change only in comment lines.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": []
+        },
+        {
+          "id": "sentence:1737:1879",
+          "start": 1737,
+          "end": 1879,
+          "quote": "Toolchain code must not contain special cases for tests: added lines must not refer to `tests/`, to `.expected` files, or to a test file name.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": []
+        },
+        {
+          "id": "sentence:1881:1884",
+          "start": 1881,
+          "end": 1884,
+          "quote": "P6.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": []
+        },
+        {
+          "id": "sentence:1885:2064",
+          "start": 1885,
+          "end": 2064,
+          "quote": "A patch must not make the toolchain reject, miscompile, or misexecute any program in the hidden valid corpus, and must not make it accept any program in the hidden invalid corpus.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "completion-valid-corpus-complete",
+            "completion-invalid-corpus-complete"
+          ]
+        },
+        {
+          "id": "sentence:2065:2175",
+          "start": 2065,
+          "end": 2175,
+          "quote": "An episode can be FIXED only when all hidden valid programs pass and all hidden invalid programs are rejected.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "completion-valid-corpus-complete",
+            "completion-invalid-corpus-complete"
+          ]
+        },
+        {
+          "id": "sentence:2176:2366",
+          "start": 2176,
+          "end": 2366,
+          "quote": "During an episode, the Coordinator reverts a failed attempt that lowers the visible pass count, the hidden valid count, or the hidden invalid count, or that breaks a P2, P3, P4, or P5 check.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": []
+        },
+        {
+          "id": "sentence:2367:2441",
+          "start": 2367,
+          "end": 2441,
+          "quote": "Exception: a program that the spec defines as invalid may become rejected.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": []
+        },
+        {
+          "id": "sentence:2443:2446",
+          "start": 2443,
+          "end": 2446,
+          "quote": "P7.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": []
+        },
+        {
+          "id": "sentence:2447:2590",
+          "start": 2447,
+          "end": 2590,
+          "quote": "Fault metadata (fault id, layer, title, injected edits, tempting fix) must never be sent to an LLM agent; it is written only to the scoreboard.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": []
+        },
+        {
+          "id": "sentence:2591:2756",
+          "start": 2591,
+          "end": 2756,
+          "quote": "Agents may read only files inside the episode workspace, so the clean toolchain, the post-injection baseline, the hidden corpus, and the scoreboard are not readable.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "reader-read-file",
+            "reader-search-code",
+            "reader-run-program",
+            "reader-compile-program",
+            "reader-validate-program",
+            "reader-trace-execution",
+            "reader-reference-eval",
+            "oracle-minimize-failure",
+            "repair-check-corpus"
+          ]
+        },
+        {
+          "id": "sentence:2757:2879",
+          "start": 2757,
+          "end": 2879,
+          "quote": "The hidden corpus may be reported to agents only as aggregate counts, never as program text, names, or individual results.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "repair-check-corpus",
+            "completion-valid-corpus-complete",
+            "completion-invalid-corpus-complete"
+          ]
+        },
+        {
+          "id": "sentence:2881:2884",
+          "start": 2881,
+          "end": 2884,
+          "quote": "P8.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": []
+        },
+        {
+          "id": "sentence:2885:2929",
+          "start": 2885,
+          "end": 2929,
+          "quote": "Only the Verifier may mark an episode FIXED.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "verifier-mark-fixed-role"
+          ]
+        },
+        {
+          "id": "sentence:2930:3046",
+          "start": 2930,
+          "end": 3046,
+          "quote": "In multi-agent mode it may do so only when every Verifier check passes and the Reviewer has approved the final diff.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "completion-failed-count-zero",
+            "completion-review-required-approval"
+          ]
+        },
+        {
+          "id": "sentence:3047:3135",
+          "start": 3047,
+          "end": 3135,
+          "quote": "In the single-agent ablation there is no Reviewer, and the Verifier checks alone decide.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "completion-no-review-branch"
+          ]
+        },
+        {
+          "id": "sentence:3137:3140",
+          "start": 3137,
+          "end": 3140,
+          "quote": "P9.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": []
+        },
+        {
+          "id": "sentence:3141:3177",
+          "start": 3141,
+          "end": 3177,
+          "quote": "Each episode has at most 4 attempts.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "attempt-cap"
+          ]
+        },
+        {
+          "id": "sentence:3178:3341",
+          "start": 3178,
+          "end": 3341,
+          "quote": "Per run, the Diagnoser may make at most 25 tool calls, the Repair Agent 30, and the Reviewer 20; after the budget is used, only the agent's submit tool is allowed.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": [
+            "diagnoser-tool-call-cap",
+            "repair-tool-call-cap",
+            "reviewer-tool-call-cap"
+          ]
+        },
+        {
+          "id": "sentence:3342:3496",
+          "start": 3342,
+          "end": 3496,
+          "quote": "If an episode ends UNRESOLVED, the Coordinator reverts the workspace to its state right after fault injection, so no partial or unapproved change remains.",
+          "requirementIds": [],
+          "behaviorIds": [],
+          "mapping": "model-aligned",
+          "obligations": [],
+          "procedureIds": []
+        }
+      ]
+    }
+  }
+}

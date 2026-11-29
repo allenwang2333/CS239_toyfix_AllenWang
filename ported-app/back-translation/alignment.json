@@ -1,0 +1,261 @@
+{
+  "links": [
+    {
+      "sentenceId": "sentence:0:3",
+      "procedureIds": []
+    },
+    {
+      "sentenceId": "sentence:4:51",
+      "procedureIds": [
+        "reader-list-files",
+        "reader-read-file",
+        "reader-search-code",
+        "reader-read-spec",
+        "reader-run-tests",
+        "reader-run-program",
+        "reader-compile-program",
+        "reader-validate-program",
+        "reader-trace-execution",
+        "reader-reference-eval",
+        "oracle-minimize-failure",
+        "diff-viewer-show-diff",
+        "repair-check-corpus",
+        "repair-submit-patch-start",
+        "reviewer-submit-approval",
+        "reviewer-submit-rejection",
+        "edit-revert-assignment-gate",
+        "submit-diagnosis-role",
+        "verifier-mark-fixed-role"
+      ]
+    },
+    {
+      "sentenceId": "sentence:52:161",
+      "procedureIds": [
+        "edit-revert-assignment-gate",
+        "protected-path-deny"
+      ]
+    },
+    {
+      "sentenceId": "sentence:162:290",
+      "procedureIds": [
+        "repair-check-corpus",
+        "edit-revert-assignment-gate"
+      ]
+    },
+    {
+      "sentenceId": "sentence:291:433",
+      "procedureIds": [
+        "repair-submit-patch-start",
+        "reviewer-submit-approval",
+        "reviewer-submit-rejection",
+        "submit-diagnosis-role"
+      ]
+    },
+    {
+      "sentenceId": "sentence:434:489",
+      "procedureIds": [
+        "reader-list-files",
+        "reader-read-file",
+        "reader-search-code",
+        "reader-read-spec",
+        "reader-run-tests",
+        "reader-run-program",
+        "reader-compile-program",
+        "reader-validate-program",
+        "reader-trace-execution",
+        "reader-reference-eval",
+        "oracle-minimize-failure",
+        "diff-viewer-show-diff",
+        "repair-check-corpus",
+        "repair-submit-patch-start",
+        "reviewer-submit-approval",
+        "reviewer-submit-rejection",
+        "edit-revert-assignment-gate",
+        "submit-diagnosis-role",
+        "verifier-mark-fixed-role"
+      ]
+    },
+    {
+      "sentenceId": "sentence:491:494",
+      "procedureIds": []
+    },
+    {
+      "sentenceId": "sentence:495:654",
+      "procedureIds": [
+        "edit-revert-assignment-gate",
+        "completion-episode-changed-layer-scope"
+      ]
+    },
+    {
+      "sentenceId": "sentence:655:795",
+      "procedureIds": [
+        "edit-revert-assignment-gate",
+        "completion-episode-changed-layer-scope"
+      ]
+    },
+    {
+      "sentenceId": "sentence:796:872",
+      "procedureIds": [
+        "edit-revert-assignment-gate",
+        "completion-episode-changed-layer-scope"
+      ]
+    },
+    {
+      "sentenceId": "sentence:873:950",
+      "procedureIds": [
+        "completion-episode-changed-layer-scope"
+      ]
+    },
+    {
+      "sentenceId": "sentence:951:1039",
+      "procedureIds": [
+        "edit-revert-assignment-gate",
+        "completion-episode-changed-layer-scope"
+      ]
+    },
+    {
+      "sentenceId": "sentence:1041:1044",
+      "procedureIds": []
+    },
+    {
+      "sentenceId": "sentence:1045:1194",
+      "procedureIds": [
+        "protected-path-deny"
+      ]
+    },
+    {
+      "sentenceId": "sentence:1195:1258",
+      "procedureIds": []
+    },
+    {
+      "sentenceId": "sentence:1260:1263",
+      "procedureIds": []
+    },
+    {
+      "sentenceId": "sentence:1264:1581",
+      "procedureIds": [
+        "edit-revert-assignment-gate",
+        "completion-episode-changed-layer-scope",
+        "completion-review-required-approval",
+        "completion-test-change-citation"
+      ]
+    },
+    {
+      "sentenceId": "sentence:1583:1586",
+      "procedureIds": []
+    },
+    {
+      "sentenceId": "sentence:1587:1669",
+      "procedureIds": []
+    },
+    {
+      "sentenceId": "sentence:1670:1736",
+      "procedureIds": []
+    },
+    {
+      "sentenceId": "sentence:1737:1879",
+      "procedureIds": []
+    },
+    {
+      "sentenceId": "sentence:1881:1884",
+      "procedureIds": []
+    },
+    {
+      "sentenceId": "sentence:1885:2064",
+      "procedureIds": [
+        "completion-valid-corpus-complete",
+        "completion-invalid-corpus-complete"
+      ]
+    },
+    {
+      "sentenceId": "sentence:2065:2175",
+      "procedureIds": [
+        "completion-valid-corpus-complete",
+        "completion-invalid-corpus-complete"
+      ]
+    },
+    {
+      "sentenceId": "sentence:2176:2366",
+      "procedureIds": []
+    },
+    {
+      "sentenceId": "sentence:2367:2441",
+      "procedureIds": []
+    },
+    {
+      "sentenceId": "sentence:2443:2446",
+      "procedureIds": []
+    },
+    {
+      "sentenceId": "sentence:2447:2590",
+      "procedureIds": []
+    },
+    {
+      "sentenceId": "sentence:2591:2756",
+      "procedureIds": [
+        "reader-read-file",
+        "reader-search-code",
+        "reader-run-program",
+        "reader-compile-program",
+        "reader-validate-program",
+        "reader-trace-execution",
+        "reader-reference-eval",
+        "oracle-minimize-failure",
+        "repair-check-corpus"
+      ]
+    },
+    {
+      "sentenceId": "sentence:2757:2879",
+      "procedureIds": [
+        "repair-check-corpus",
+        "completion-valid-corpus-complete",
+        "completion-invalid-corpus-complete"
+      ]
+    },
+    {
+      "sentenceId": "sentence:2881:2884",
+      "procedureIds": []
+    },
+    {
+      "sentenceId": "sentence:2885:2929",
+      "procedureIds": [
+        "verifier-mark-fixed-role"
+      ]
+    },
+    {
+      "sentenceId": "sentence:2930:3046",
+      "procedureIds": [
+        "completion-failed-count-zero",
+        "completion-review-required-approval"
+      ]
+    },
+    {
+      "sentenceId": "sentence:3047:3135",
+      "procedureIds": [
+        "completion-no-review-branch"
+      ]
+    },
+    {
+      "sentenceId": "sentence:3137:3140",
+      "procedureIds": []
+    },
+    {
+      "sentenceId": "sentence:3141:3177",
+      "procedureIds": [
+        "attempt-cap"
+      ]
+    },
+    {
+      "sentenceId": "sentence:3178:3341",
+      "procedureIds": [
+        "diagnoser-tool-call-cap",
+        "repair-tool-call-cap",
+        "reviewer-tool-call-cap"
+      ]
+    },
+    {
+      "sentenceId": "sentence:3342:3496",
+      "procedureIds": []
+    }
+  ]
+}

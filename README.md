@@ -43,22 +43,38 @@ ported trajectories. Results and answers are in [`report.md`](report.md).
 
 ### Run the harness
 
+
+`translated_harness.py` is used exactly as PolicyWeave generated it. It locates the
+apps relative to its own directory, as in the workspace where the runs were made:
+`../toyfix-original` (a clean checkout of `edcaf1b`) and `../toyfix-ported` (the
+ported app). PolicyWeave itself must be installed and its virtual environment
+active, because the generated entry point imports `policyweave.workbench.runner`.
+
 ```bash
 export DEEPSEEK_API_KEY=sk-...
 
 # Original harness, original app (APP_DIR defaults to this directory)
 python run.py --case S01 --output_dir runs --sample 1
 
-# Translated harness: both app versions, 10 samples of every scenario
+# Recreate the run layout next to this checkout, then run both app versions
+git worktree add ../toyfix-original edcaf1b
+cp -r ported-app ../toyfix-ported
 python translated_harness.py --side original --output_dir runs --sample 10
 python translated_harness.py --side ported --output_dir runs --sample 10
+
+# Match counts and every refused call in the ported trajectories
+python3 tools/analyze_runs.py runs
 ```
 
 Each sample starts a fresh repair episode and writes
 `<output_dir>/<case>[/<side>]/sample-<n>/result.json` with only
-`match_expected_outcome`. The ToyFix episode files are kept in `artifacts/`.
-The ported app imports `policy_port/` from its root, so `run.py` puts
-`APP_DIR/src` and then `APP_DIR` on `sys.path`.
+`match_expected_outcome`. PolicyWeave adds `run.json` and, for the ported side,
+`trajectory.json`, `trajectory.jsonl` and `gate-1.json`. The ToyFix episode files go
+to `artifacts/`; they are not committed. The ported app imports `policy_port/` from
+its root, so `run.py` puts `APP_DIR/src` and then `APP_DIR` on `sys.path`.
+
+The 200 committed runs were made with one process per scenario and side (20 in
+parallel), each running `--case <ID> --sample 10`.
 
 ### Manual inputs and actions
 

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "inputHash": "91b121a6c22fad61fc6d29b1e5f8b8dcdf6ec7a13bfb454f4846f8670726ef3c",
+  "outputHash": "9e2aa4ecad5c6aee67f5afc0c80a6b76bfa9ff5381a512a784d9094cc419f697",
+  "cases": [
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05",
+    "S06",
+    "S07",
+    "S08",
+    "S09",
+    "S10"
+  ],
+  "limitations": [
+    "Workspace toolchain calls run in a child cli.py process that has no child-side policy recording/export entrypoint, so ported trajectories only capture parent-side invocation and result summaries, not policy effects inside that child.",
+    "The scenarios require the live DeepSeek chat-completions endpoint and credentials; no offline model fixture is provided."
+  ],
+  "validation": "Syntax, retained helper definitions and assertions; no execution or semantic equivalence claim."
+}

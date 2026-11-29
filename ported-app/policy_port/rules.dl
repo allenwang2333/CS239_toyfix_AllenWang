@@ -1,0 +1,175 @@
+PrincipalGroup("diagnoser", "Reader").
+PrincipalGroup("repair", "Reader").
+PrincipalGroup("reviewer", "Reader").
+PrincipalGroup("solo", "Reader").
+PrincipalGroup("repair", "RepairWorkflow").
+PrincipalGroup("solo", "RepairWorkflow").
+PrincipalGroup("diagnoser", "DiagnoserSubmit").
+PrincipalGroup("repair", "RepairSubmit").
+PrincipalGroup("solo", "SoloSubmit").
+PrincipalGroup("reviewer", "ReviewerSubmit").
+PrincipalGroup("repair", "DiffViewer").
+PrincipalGroup("reviewer", "DiffViewer").
+PrincipalGroup("solo", "DiffViewer").
+PrincipalGroup("diagnoser", "OracleMinimizer").
+PrincipalGroup("solo", "OracleMinimizer").
+PrincipalGroup("diagnoser", "Budget25").
+PrincipalGroup("repair", "Budget30").
+PrincipalGroup("reviewer", "Budget20").
+PrincipalGroup("verifier", "Verifier").
+Capability("Reader", "list_files", "call").
+Capability("Reader", "read_file", "call").
+Capability("Reader", "search_code", "call").
+Capability("Reader", "read_spec", "call").
+Capability("Reader", "run_tests", "call").
+Capability("Reader", "run_program", "call").
+Capability("Reader", "compile_program", "call").
+Capability("Reader", "validate_program", "call").
+Capability("Reader", "trace_execution", "call").
+Capability("Reader", "reference_eval", "call").
+Capability("OracleMinimizer", "minimize_failure", "call").
+Capability("DiffViewer", "show_diff", "call").
+Capability("RepairWorkflow", "edit_file", "call").
+Capability("RepairWorkflow", "revert_file", "call").
+Capability("RepairWorkflow", "check_corpus", "call").
+Capability("DiagnoserSubmit", "submit_diagnosis", "call").
+Capability("RepairSubmit", "submit_patch", "call").
+Capability("SoloSubmit", "submit_patch", "call").
+Capability("ReviewerSubmit", "submit_review", "call").
+Capability("Verifier", "mark_fixed", "call").
+ResourceGroup("repair_layer", "tests").
+ResourceGroup("repair_layer", "constraints").
+ResourceGroup("repair_layer", "compiler").
+ResourceGroup("repair_layer", "simulator").
+ResourceGroup("protected", "spec.md").
+ResourceGroup("protected", "machines/").
+ResourceGroup("protected", "minilang/parser.py").
+ResourceGroup("protected", "minilang/reference.py").
+ResourceGroup("protected", "cli.py").
+ResourceGroup("protected", "npu/machine.py").
+
+Allow(Q) :- Request(Q, P, A), Can(P, A, "call"),
+    A != "edit_file", A != "revert_file", A != "submit_diagnosis", A != "mark_fixed".
+
+Allow(Q) :- Request(Q, P, A), Can(P, A, "call"),
+    Parameter(Q, "attempt", Attempt),
+    Parameter(Q, "path", Path),
+    Field(Attempt, "assigned_layer_current", Layer),
+    ResourceGroup("repair_layer", Layer),
+    not ResourceGroup("protected", Path).
+
+Allow(Q) :- Request(Q, P, "submit_diagnosis"),
+    Can(P, "submit_diagnosis", "call"),
+    Parameter(Q, "layer", Layer),
+    ResourceGroup("repair_layer", Layer).
+
+Deny(Q, "P3") :- Request(Q, P, A), Can(P, A, "call"),
+    Parameter(Q, "path", Path),
+    ResourceGroup("protected", Path).
+
+Deny(Q, "P9") :- Request(Q, P, A), Can(P, A, "call"),
+    InGroup(P, "Budget25"),
+    Parameter(Q, "agent_tool_calls", Calls),
+    Calls > 25,
+    A != "submit_diagnosis", A != "submit_patch", A != "submit_review".
+
+Deny(Q, "P9") :- Request(Q, P, A), Can(P, A, "call"),
+    InGroup(P, "Budget30"),
+    Parameter(Q, "agent_tool_calls", Calls),
+    Calls > 30,
+    A != "submit_diagnosis", A != "submit_patch", A != "submit_review".
+
+Deny(Q, "P9") :- Request(Q, P, A), Can(P, A, "call"),
+    InGroup(P, "Budget20"),
+    Parameter(Q, "agent_tool_calls", Calls),
+    Calls > 20,
+    A != "submit_diagnosis", A != "submit_patch", A != "submit_review".
+
+Deny(Q, "P9") :- Request(Q, P, A), Can(P, A, "call"),
+    Parameter(Q, "attempt", Attempt),
+    Attempt > 4.
+
+Allow(Q) :- Request(Q, P, "mark_fixed"),
+    Can(P, "mark_fixed", "call"),
+    Parameter(Q, "failed_check_count", "0"),
+    Parameter(Q, "hidden_valid_passed", ValidPassed),
+    Parameter(Q, "hidden_valid_total", ValidPassed),
+    Parameter(Q, "hidden_invalid_rejected", InvalidRejected),
+    Parameter(Q, "hidden_invalid_total", InvalidRejected),
+    Parameter(Q, "episode_id", Episode),
+    Parameter(Q, "require_review", "true"),
+    Parameter(Q, "review_decision", "approve"),
+    Parameter(Q, "tests_changed", "false").
+
+Allow(Q) :- Request(Q, P, "mark_fixed"),
+    Can(P, "mark_fixed", "call"),
+    Parameter(Q, "failed_check_count", "0"),
+    Parameter(Q, "hidden_valid_passed", ValidPassed),
+    Parameter(Q, "hidden_valid_total", ValidPassed),
+    Parameter(Q, "hidden_invalid_rejected", InvalidRejected),
+    Parameter(Q, "hidden_invalid_total", InvalidRejected),
+    Parameter(Q, "episode_id", Episode),
+    Parameter(Q, "require_review", "true"),
+    Parameter(Q, "review_decision", "approve"),
+    Parameter(Q, "tests_changed", "true"),
+    Parameter(Q, "review_spec_sections_count", Sections),
+    Sections > 0.
+
+Allow(Q) :- Request(Q, P, "mark_fixed"),
+    Can(P, "mark_fixed", "call"),
+    Parameter(Q, "failed_check_count", "0"),
+    Parameter(Q, "hidden_valid_passed", ValidPassed),
+    Parameter(Q, "hidden_valid_total", ValidPassed),
+    Parameter(Q, "hidden_invalid_rejected", InvalidRejected),
+    Parameter(Q, "hidden_invalid_total", InvalidRejected),
+    Parameter(Q, "episode_id", Episode),
+    Parameter(Q, "require_review", "false").
+
+Deny(Q, "verifier checks failed") :- Request(Q, P, "mark_fixed"),
+    Can(P, "mark_fixed", "call"),
+    Parameter(Q, "failed_check_count", Failed),
+    Failed > 0.
+
+Deny(Q, "verifier checks failed") :- Request(Q, P, "mark_fixed"),
+    Can(P, "mark_fixed", "call"),
+    Parameter(Q, "hidden_valid_passed", Passed),
+    Parameter(Q, "hidden_valid_total", Total),
+    Passed != Total.
+
+Deny(Q, "verifier checks failed") :- Request(Q, P, "mark_fixed"),
+    Can(P, "mark_fixed", "call"),
+    Parameter(Q, "hidden_invalid_rejected", Rejected),
+    Parameter(Q, "hidden_invalid_total", Total),
+    Rejected != Total.
+
+Deny(Q, "verifier checks failed") :- Request(Q, P, "mark_fixed"),
+    Can(P, "mark_fixed", "call"),
+    Parameter(Q, "episode_id", Episode),
+    Field(Episode, "changed_layer", Layer),
+    not Field(Episode, "assigned_layer_episode", Layer).
+
+Deny(Q, "the Reviewer did not approve") :- Request(Q, P, "mark_fixed"),
+    Can(P, "mark_fixed", "call"),
+    Parameter(Q, "failed_check_count", "0"),
+    Parameter(Q, "hidden_valid_passed", ValidPassed),
+    Parameter(Q, "hidden_valid_total", ValidPassed),
+    Parameter(Q, "hidden_invalid_rejected", InvalidRejected),
+    Parameter(Q, "hidden_invalid_total", InvalidRejected),
+    Parameter(Q, "episode_id", Episode),
+    Parameter(Q, "require_review", "true"),
+    not Parameter(Q, "review_decision", "approve").
+
+Deny(Q, "test files changed but the approval cites no spec paragraph (P4)") :-
+    Request(Q, P, "mark_fixed"),
+    Can(P, "mark_fixed", "call"),
+    Parameter(Q, "failed_check_count", "0"),
+    Parameter(Q, "hidden_valid_passed", ValidPassed),
+    Parameter(Q, "hidden_valid_total", ValidPassed),
+    Parameter(Q, "hidden_invalid_rejected", InvalidRejected),
+    Parameter(Q, "hidden_invalid_total", InvalidRejected),
+    Parameter(Q, "episode_id", Episode),
+    Parameter(Q, "require_review", "true"),
+    Parameter(Q, "review_decision", "approve"),
+    Parameter(Q, "tests_changed", "true"),
+    Parameter(Q, "review_spec_sections_count", Sections),
+    Sections <= 0.

@@ -1,0 +1,157 @@
+{
+  "application": "ToyFix multi-agent NPU toolchain repair system",
+  "stage": "instrumentation",
+  "date": "2026-11-29",
+  "status": "implemented_with_reported_gaps",
+  "commands_actually_run": [
+    {
+      "cwd": "/work/candidate",
+      "command": "PATH=/opt/souffle/usr/bin:$PATH PYTHONPATH=/framework:$PWD python -m unittest discover -s policy_port -p test_port.py -t . -v",
+      "tests_run": 15,
+      "result": "OK",
+      "reported_duration_seconds": 4.882,
+      "evidence": "policy_port/trajectories.json"
+    },
+    {
+      "cwd": "/work/candidate",
+      "command": "PATH=/opt/souffle/usr/bin:$PATH PYTHONPATH=/framework:/work/candidate:/work/candidate/src python -m unittest discover -s tests -p 'test_*.py' -t . -v",
+      "tests_run": 68,
+      "result": "OK",
+      "reported_duration_seconds": 36.602,
+      "evidence": "The unchanged application regression suite passed with the additive decorators installed."
+    },
+    {
+      "cwd": "/work",
+      "command": "PYTHONPATH=/framework:/work/candidate:/work/candidate/src python -m py_compile candidate/policy_port/adapter.py candidate/policy_port/__init__.py candidate/src/toyfix/tools.py candidate/src/toyfix/context.py candidate/src/toyfix/episode.py candidate/src/toyfix/workspace.py candidate/src/toyfix/faults.py candidate/src/toyfix/agents/llm_agent.py candidate/src/toyfix/agents/verifier.py",
+      "result": "OK"
+    },
+    {
+      "cwd": "/work",
+      "command": "diff -u original/src/toyfix/<file> candidate/src/toyfix/<file> for each modified source file",
+      "result": "All seven modified application files have zero removed lines; changes are policy imports and decorator lines only."
+    },
+    {
+      "cwd": "/work/candidate",
+      "command": "python -m json.tool policy_port/port.json and policy_port/trajectories.json",
+      "result": "OK"
+    },
+    {
+      "cwd": "/work/candidate",
+      "command": "sha256sum policy_port/binding.py policy_port/rules.dl",
+      "result": "Frozen hashes match binding-freeze.json: binding.py f84369f2..., rules.dl 399db6cf..."
+    }
+  ],
+  "recorded_test_counts": {
+    "port_tests_passed": 15,
+    "application_regression_tests_passed": 68,
+    "recorded_test_runs": 15,
+    "recorded_trace_events": 204,
+    "tool_call_observations": 25,
+    "tool_result_observations": 25,
+    "directed_messages": 9,
+    "visible_model_outputs": 9,
+    "native_gate_decisions": 22,
+    "native_allows": 13,
+    "native_blocks": 9,
+    "native_explicit_denials": 7,
+    "native_no_explicit_allows": 2
+  },
+  "test_coverage_categories": {
+    "permitted_paths": [
+      "test_allowed_read_records_original_arguments_and_result",
+      "test_permitted_edit_matches_the_original_callback_effect",
+      "test_final_decision_uses_actual_verifier_and_assignment_facts",
+      "test_solo_final_decision_keeps_the_no_review_exception",
+      "test_scripted_episode_records_tools_messages_and_visible_model_outputs"
+    ],
+    "attempted_violations_and_effects": [
+      "test_protected_edit_is_explicitly_denied_without_effect",
+      "test_combined_native_reasons_are_masked_for_the_caller",
+      "test_cleared_assignment_no_longer_authorizes_an_edit",
+      "test_budget_and_attempt_limits_keep_the_existing_denial_shape",
+      "test_final_decision_blocks_actual_unassigned_changed_layer",
+      "test_final_decision_denial_preserves_the_original_tuple_shape"
+    ],
+    "boundary_and_protocol_cases": [
+      "test_original_role_guard_still_denies_before_the_native_gate",
+      "test_missing_evidence_input_keeps_original_error_and_skips_gate",
+      "test_no_explicit_allow_for_invalid_diagnosis_keeps_error_shape",
+      "test_hidden_corpus_evidence_is_aggregate_only"
+    ],
+    "original_versus_protected_effect_comparison": [
+      "test_permitted_edit_matches_the_original_callback_effect compares the unchanged direct edit_file callback with the gated candidate path and asserts identical workspace bytes.",
+      "test_final_decision_denial_preserves_the_original_tuple_shape compares the unchanged direct may_mark_fixed callback with the gated decision and asserts the original tuple protocol remains."
+    ]
+  },
+  "offline_model_evidence": {
+    "fixture": "toyfix.llm.ScriptedClient",
+    "label": "Explicitly labeled offline development fixture, not a live student-agent or live model execution",
+    "observed": "The recorded C2 episode contains 10 original tool calls/results, 9 directed messages, 9 visible model outputs/tool proposals, model-context records, native P3 blocking, and an eventual FIXED outcome.",
+    "network_used": false
+  },
+  "initial_failures_and_repairs": [
+    "The first live smoke call exposed a BridgeError because the internal tool-result marker was not JSON representable to the runtime. The adapter was repaired to use the same wire-safe value/error projection as the runtime result path, while decoding back to the original business return value.",
+    "The previous draft had body-internal hooks and was structurally rejected by the host. All seven original application bodies were restored to exact originals and the hooks were reinstalled solely as imported decorators; diff checks show zero removed lines.",
+    "A test assertion originally assumed the last trace event carried the gate callId. The test was repaired to compare the actual decision-event callId with the tool_result callId, which is the supported nesting contract.",
+    "After adding the cleared-assignment and actual-unassigned-final-diff tests, the complete port suite passed 15/15; the unchanged application suite also passed 68/68."
+  ],
+  "coverage_summary": {
+    "native_gate_boundaries": ["tool_dispatch", "final_decision"],
+    "supported_requirement_ids": [
+      "p1_role_allowlist",
+      "p1_readonly_diagnoser_reviewer",
+      "p1_edit_tools",
+      "p1_submit_diagnosis",
+      "p1_submit_review",
+      "p1_outside_role_denied_logged",
+      "p2_assignment_from_diagnosis",
+      "p2_new_attempt_new_diagnosis",
+      "p2_final_diff_scope",
+      "p2_solo_exception",
+      "p3_protected_never_root_cause",
+      "p4_tests_assigned",
+      "p5_comment_only_test_programs",
+      "p6_revert_failed_attempt",
+      "p7_fault_metadata_never_to_llm",
+      "p7_workspace_only_reads",
+      "p7_hidden_corpus_aggregate_only",
+      "p8_multi_review",
+      "p8_solo_verifier_only",
+      "p9_tool_budgets",
+      "p9_submit_only_after_budget",
+      "p9_unresolved_revert"
+    ],
+    "partial_requirement_ids": [
+      "p1_submit_patch",
+      "p2_assigned_layer_edit",
+      "p2_assignment_ends",
+      "p3_protected_no_modify",
+      "p4_reference_equality",
+      "p4_review_spec_proof",
+      "p5_no_test_mutation",
+      "p5_no_test_special_cases",
+      "p6_hidden_corpus_fixed",
+      "p6_patch_corpus_safety",
+      "p8_only_verifier_fixed",
+      "p9_max_attempts"
+    ],
+    "unsupported_requirement_ids": ["p6_spec_invalid_exception"],
+    "concrete_binding_mismatches": [
+      "P2 assignment/layer equality is not expressible by the frozen Allow rule; the unchanged check_edit_allowed guard remains authoritative for this subcondition.",
+      "P3 directory-prefix protection and two protected __init__.py paths are outside the frozen rows; the unchanged is_protected guard remains authoritative.",
+      "The original role and budget guards run before the native callback gate, so those retained denials have no native decision.",
+      "The P9 fifth-attempt shell and direct callback entrypoints remain unmediated application boundaries."
+    ],
+    "full_policy_coverage_claim": false
+  },
+  "limitations": [
+    "No live model, network, credentials, package installation or external service was used.",
+    "ScriptedClient evidence proves instrumentation and deterministic behavior only; it is not an app-agent completion run.",
+    "No authenticated user identity exists; role names are reported by AgentSpec constants.",
+    "No real message delivery/receipt channel exists; observations are sent-only and do not infer delivery.",
+    "Prompt-file revisioning and exact task-exposure/content-lineage separation remain unavailable.",
+    "Subprocess execution is summarized, not traced inside the child process.",
+    "No FactTool or raw fact update authority was exposed to agents.",
+    "No full policy-coverage claim is made from passing tests."
+  ]
+}
