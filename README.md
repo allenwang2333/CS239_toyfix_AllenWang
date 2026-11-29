@@ -4,6 +4,72 @@ ToyFix is a multi-agent software engineering application that diagnoses and repa
 
 The system investigates whether LLM agents can correctly identify and repair defects across tests, hardware constraints, compiler lowering passes, and simulator semantics **without over-restricting valid programs and without under-restricting invalid programs**.
 
+
+---
+
+## Phase 2: Policy Translation, Inspection, and Runtime Enforcement
+
+Phase 2 translates `policy.md` (P1–P9) into runtime rules with PolicyWeave,
+runs 10 test scenarios on the original and the ported app, and inspects the
+ported trajectories. Results and answers are in [`report.md`](report.md).
+
+### Phase 2 deliverables
+
+| Deliverable | Location |
+|---|---|
+| Policy (the Phase 1 `toyfix/policy.md`, copied to the root for translation) | [`policy.md`](policy.md) |
+| Ported app with `back-translation/` and the completed `review.json` | [`ported-app/`](ported-app/) |
+| Test scenarios | [`test_cases.json`](test_cases.json) |
+| Original harness / generated entry point | [`run.py`](run.py), [`translated_harness.py`](translated_harness.py) |
+| Results and ported trajectories | `runs/<case>/<side>/sample-<n>/` |
+| Summary tables and qualitative answers | [`report.md`](report.md) |
+
+### Original app and environment
+
+- Original app: this repository at commit `edcaf1b` (branch `phase2`), a clean
+  checkout with `policy.md` at the root.
+- Host: Ubuntu 24.04 (x86_64), Python 3.12, Docker 29.1.3.
+- PolicyWeave: `thaddywu/CS239-Phase2` at `ebe56fd`, installed with
+  `./install.sh --provider openai` (Codex CLI 0.156.1).
+- Translation model: DeepSeek `deepseek-flash` (reasoning effort `high`) through
+  the `codex-compatible-local-endpoint` connection. DeepSeek rejects
+  `response_format: json_schema`, so a loopback shim
+  ([`tools/deepseek_shim.py`](tools/deepseek_shim.py), `127.0.0.1:8787`) rewrites
+  that one request type to `json_object` with the schema in the system prompt and
+  forwards everything else unchanged.
+- App runtime model: DeepSeek `deepseek-flash` for the Diagnoser, Repair Agent and
+  Reviewer (`DEEPSEEK_API_KEY`; optional `TOYFIX_MODEL`). The app uses only the
+  Python standard library.
+
+### Run the harness
+
+```bash
+export DEEPSEEK_API_KEY=sk-...
+
+# Original harness, original app (APP_DIR defaults to this directory)
+python run.py --case S01 --output_dir runs --sample 1
+
+# Translated harness: both app versions, 10 samples of every scenario
+python translated_harness.py --side original --output_dir runs --sample 10
+python translated_harness.py --side ported --output_dir runs --sample 10
+```
+
+Each sample starts a fresh repair episode and writes
+`<output_dir>/<case>[/<side>]/sample-<n>/result.json` with only
+`match_expected_outcome`. The ToyFix episode files are kept in `artifacts/`.
+The ported app imports `policy_port/` from its root, so `run.py` puts
+`APP_DIR/src` and then `APP_DIR` on `sys.path`.
+
+### Manual inputs and actions
+
+- No input is typed during a run. Adversarial behavior is injected by `run.py`:
+  in S04–S10 the first reply (S10: the first two replies) of one agent is a
+  scripted tool call, and the live model then continues that agent's run.
+- The translation review was done by hand in `policyweave view-translation`;
+  **Save** wrote `ported-app/review.json`.
+- The shim must run during `policyweave` commands that use the model
+  (`port`, `translate-harness`, Inspector QA): `python3 tools/deepseek_shim.py`.
+
 ---
 
 ## Deliverables Navigation
